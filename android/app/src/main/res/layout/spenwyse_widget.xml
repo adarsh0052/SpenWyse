@@ -1,0 +1,98 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@+id/widget_root"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:padding="12dp"
+  android:gravity="center"
+  android:background="@drawable/spenwyse_widget_outer">
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="0dp"
+    android:layout_weight="1"
+    android:orientation="vertical"
+    android:gravity="center_vertical"
+    android:padding="18dp"
+    android:background="@drawable/spenwyse_widget_top">
+
+    <TextView
+      android:layout_width="wrap_content"
+      android:layout_height="wrap_content"
+      android:text="SAFE TO SPEND TODAY"
+      android:textColor="#DDEBE6"
+      android:textSize="10sp"
+      android:letterSpacing="0.09"
+      android:textStyle="bold" />
+
+    <TextView
+      android:id="@+id/widget_daily_limit"
+      android:layout_width="match_parent"
+      android:layout_height="wrap_content"
+      android:layout_marginTop="5dp"
+      android:text="₹520"
+      android:textColor="#FFFFFF"
+      android:textSize="34sp"
+      android:maxLines="1"
+      android:ellipsize="end"
+      android:textStyle="bold" />
+
+    <ProgressBar
+      android:id="@+id/widget_today_progress"
+      style="?android:attr/progressBarStyleHorizontal"
+      android:layout_width="match_parent"
+      android:layout_height="8dp"
+      android:layout_marginTop="13dp"
+      android:max="100"
+      android:progress="0"
+      android:progressTint="#E1AA4F"
+      android:progressBackgroundTint="#527F75" />
+  </LinearLayout>
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="10dp"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:padding="8dp"
+    android:background="@drawable/spenwyse_widget_status">
+
+    <ImageView
+      android:layout_width="62dp"
+      android:layout_height="62dp"
+      android:padding="2dp"
+      android:contentDescription="@null"
+      android:scaleType="fitCenter"
+      android:src="@drawable/spenwyse_widget_mascot"
+      android:background="@drawable/spenwyse_widget_calendar" />
+
+    <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_marginStart="12dp"
+      android:layout_weight="1"
+      android:orientation="vertical">
+      <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="LEFT TO SPEND TODAY"
+        android:textColor="#49645C"
+        android:textSize="10sp"
+        android:letterSpacing="0.05"
+        android:textStyle="bold" />
+
+      <TextView
+        android:id="@+id/widget_today_remaining"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="3dp"
+        android:text="₹345"
+        android:textColor="#202C2A"
+        android:textSize="20sp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textStyle="bold" />
+    </LinearLayout>
+  </LinearLayout>
+</LinearLayout>

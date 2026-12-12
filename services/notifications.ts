@@ -1,13 +1,24 @@
-import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
+import Constants from 'expo-constants';
 
-// Set up handling behavior when the app is running in the foreground (only on mobile)
-if (Platform.OS !== 'web') {
+const isExpoGo = Constants.appOwnership === 'expo';
+
+// Only require expo-notifications when NOT in Expo Go — avoids the
+// module-load-time crash caused by expo-notifications' internal
+// push token listener side effect.
+let Notifications: typeof import('expo-notifications') | null = null;
+if (!isExpoGo && Platform.OS !== 'web') {
+  Notifications = require('expo-notifications');
+}
+
+// Set up handling behavior when the app is running in the foreground (only on mobile, and not Expo Go)
+if (Platform.OS !== 'web' && !isExpoGo && Notifications) {
   Notifications.setNotificationHandler({
     handleNotification: async () => ({
-      shouldShowAlert: true,
       shouldPlaySound: true,
       shouldSetBadge: false,
+      shouldShowBanner: true,
+      shouldShowList: true,
     }),
   });
 }
@@ -37,7 +48,7 @@ const REMINDER_COPY = [
 ];
 
 export async function requestNotificationPermissions() {
-  if (Platform.OS === 'web') return false;
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return false;
   try {
     const { status: existingStatus } = await Notifications.getPermissionsAsync();
     let finalStatus = existingStatus;
@@ -53,26 +64,22 @@ export async function requestNotificationPermissions() {
 }
 
 export async function scheduleDailyReminder(hour = 20, minute = 0) {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return false;
   try {
     const hasPermission = await requestNotificationPermissions();
     if (!hasPermission) {
       console.log('Notification permission not granted, skipping reminder scheduling');
-      return;
+      return false;
     }
 
-    // Cancel existing scheduled notifications to prevent duplicate stacking
-    await Notifications.cancelAllScheduledNotificationsAsync();
-
-    // Pick a random Swiggy/Zomato style reminder
-    const randomIndex = Math.floor(Math.random() * REMINDER_COPY.length);
-    const content = REMINDER_COPY[randomIndex];
+    await cancelDailyReminder();
 
     await Notifications.scheduleNotificationAsync({
       content: {
-        title: content.title,
-        body: content.body,
+        title: 'Close out today in SpenWyse',
+        body: 'Review today’s spending and choose what to save or roll into the days ahead.',
         sound: true,
+        data: { kind: 'daily-checkin', path: '/checkin' },
       },
       trigger: {
         type: Notifications.SchedulableTriggerInputTypes.DAILY,
@@ -81,30 +88,136 @@ export async function scheduleDailyReminder(hour = 20, minute = 0) {
       },
     });
     console.log(`Daily reminder scheduled successfully for ${hour}:${minute.toString().padStart(2, '0')}`);
+    return true;
   } catch (error) {
     console.log('Error scheduling daily reminder:', error);
+    return false;
   }
 }
 
-export async function triggerDailyLimitExceeded(spentToday: number, dailyLimit: number) {
-  if (Platform.OS === 'web') return;
+export async function cancelDailyReminder() {
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const reminderIds = scheduled
+      .filter((item) => item.content.data?.kind === 'daily-checkin' || item.content.data?.kind === 'daily-reminder')
+      .map((item) => item.identifier);
+    await Promise.all(reminderIds.map((id) => Notifications!.cancelScheduledNotificationAsync(id)));
+  } catch (error) {
+    console.log('Error cancelling daily reminder:', error);
+  }
+}
+
+export async function scheduleCommitmentReminder(id: string, title: string, amount: number, dueDate: string) {
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return false;
+  try {
+    const [year, month, day] = dueDate.split('-').map(Number);
+    const due = new Date(year, month - 1, day, 9, 0, 0, 0);
+    if (!Number.isFinite(due.getTime()) || due.getTime() <= Date.now()) return false;
+    if (!(await requestNotificationPermissions())) return false;
+    const trigger: import('expo-notifications').DateTriggerInput = { type: 'date' as import('expo-notifications').SchedulableTriggerInputTypes.DATE, date: due };
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `${title} is due today`,
+        body: `Planned amount: ₹${Math.round(amount).toLocaleString('en-IN')}. Open SpenWyse to review your cash flow.`,
+        sound: true,
+        data: { kind: 'commitment-due', commitmentId: id, path: '/' },
+      },
+      trigger,
+    });
+    return true;
+  } catch (error) {
+    console.log('Error scheduling commitment reminder:', error);
+    return false;
+  }
+}
+
+export async function cancelCommitmentReminder(id: string) {
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const matching = scheduled.filter((item) => item.content.data?.kind === 'commitment-due' && item.content.data?.commitmentId === id);
+    await Promise.all(matching.map((item) => Notifications!.cancelScheduledNotificationAsync(item.identifier)));
+  } catch (error) {
+    console.log('Error cancelling commitment reminder:', error);
+  }
+}
+
+export async function scheduleSharedGoalContributionReminder(planId: string, goalId: string, title: string, amount: number, dueDate: string) {
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return false;
+  try {
+    const [year, month, day] = dueDate.split('-').map(Number);
+    const due = new Date(year, month - 1, day, 9, 0, 0, 0);
+    if (!Number.isFinite(due.getTime()) || due.getTime() <= Date.now()) return false;
+    if (!(await requestNotificationPermissions())) return false;
+    await cancelSharedGoalContributionReminder(planId);
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `Contribution due · ${title}`,
+        body: `Review your planned ₹${Math.round(amount).toLocaleString('en-IN')} contribution in SpendWise. Nothing is reserved until you confirm.`,
+        sound: true,
+        data: { kind: 'shared-goal-contribution', sharedGoalId: goalId, planId, path: '/shared-goals' },
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: due },
+    });
+    return true;
+  } catch (error) {
+    console.log('Error scheduling shared goal reminder:', error);
+    return false;
+  }
+}
+
+export async function cancelSharedGoalContributionReminder(planId: string) {
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return;
+  try {
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const matching = scheduled.filter((item) => item.content.data?.kind === 'shared-goal-contribution' && item.content.data?.planId === planId);
+    await Promise.all(matching.map((item) => Notifications!.cancelScheduledNotificationAsync(item.identifier)));
+  } catch (error) {
+    console.log('Error cancelling shared goal reminder:', error);
+  }
+}
+
+export function subscribeToNotificationResponses(callback: (data: Record<string, unknown>) => void) {
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return { remove: () => undefined };
+  return Notifications.addNotificationResponseReceivedListener((response) => {
+    callback(response.notification.request.content.data as Record<string, unknown>);
+  });
+}
+
+export async function getLastNotificationData(): Promise<Record<string, unknown> | null> {
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return null;
+  try {
+    const response = await Notifications.getLastNotificationResponseAsync();
+    if (response) await Notifications.clearLastNotificationResponseAsync();
+    return response?.notification.request.content.data as Record<string, unknown> | undefined || null;
+  } catch {
+    return null;
+  }
+}
+
+export async function triggerDailyLimitExceeded(spentToday: number, dailyLimit: number, userName?: string) {
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return;
+  if (!Number.isFinite(spentToday) || !Number.isFinite(dailyLimit) || spentToday <= dailyLimit) return;
   try {
     const hasPermission = await requestNotificationPermissions();
     if (!hasPermission) return;
 
-    const diff = Math.floor(spentToday - dailyLimit);
+    const name = userName ? userName.trim().split(' ')[0] : 'buddy';
+    const diff = spentToday - dailyLimit;
+    const formattedDiff = diff.toLocaleString('en-IN', { maximumFractionDigits: 2 });
     const messages = [
       {
-        title: "Control, Uday, control! 😱",
-        body: `You crossed today's safe limit by ₹${diff.toLocaleString()}. Let's take it easy on the wallet now!`
+        title: `Control, ${name}, control! 😱`,
+        body: `You crossed today's safe-to-spend limit by ₹${formattedDiff}. Let's take it easy on the wallet now!`
       },
       {
         title: "Wallet: 'I'm tired, boss...' 🥲",
-        body: `You just blew past today's spend limit by ₹${diff.toLocaleString()}. Time for a budget detox?`
+        body: `You just went over today's safe-to-spend limit by ₹${formattedDiff}. Time for a budget detox?`
       },
       {
         title: "Budget has left the chat 💀",
-        body: `You are ₹${diff.toLocaleString()} over your daily safe-to-spend limit. Time to lock that card!`
+        body: `You are ₹${formattedDiff} over today's safe-to-spend limit. Time to lock that card!`
       }
     ];
 
@@ -116,7 +229,7 @@ export async function triggerDailyLimitExceeded(spentToday: number, dailyLimit: 
         body: randomMsg.body,
         sound: true,
       },
-      trigger: null, // trigger immediately
+      trigger: null,
     });
   } catch (error) {
     console.log('Error triggering daily limit exceeded notification:', error);
@@ -124,7 +237,8 @@ export async function triggerDailyLimitExceeded(spentToday: number, dailyLimit: 
 }
 
 export async function triggerBudgetWarning(spentThisMonth: number, monthlyIncome: number) {
-  if (Platform.OS === 'web') return;
+  if (Platform.OS === 'web' || isExpoGo || !Notifications) return;
+  if (!Number.isFinite(spentThisMonth) || !Number.isFinite(monthlyIncome) || monthlyIncome <= 0) return;
   try {
     const hasPermission = await requestNotificationPermissions();
     if (!hasPermission) return;
@@ -132,12 +246,12 @@ export async function triggerBudgetWarning(spentThisMonth: number, monthlyIncome
     const percent = Math.round((spentThisMonth / monthlyIncome) * 100);
     const messages = [
       {
-        title: "Danger Zone ahead! 🚨",
-        body: `You've used ${percent}% of your monthly income (₹${spentThisMonth.toLocaleString()} spent). Time to cook at home?`
+        title: 'Monthly budget reminder',
+        body: `You have spent ${percent}% of your ₹${monthlyIncome.toLocaleString('en-IN')} monthly income (₹${spentThisMonth.toLocaleString('en-IN')}). This is separate from today's safe-to-spend limit.`
       },
       {
-        title: "Account balance: 'Send help!' 🆘",
-        body: `You are at ${percent}% of your monthly budget. Proceed with extreme caution!`
+        title: 'Monthly budget reminder',
+        body: `Monthly spending is at ${percent}% of your ₹${monthlyIncome.toLocaleString('en-IN')} income. This is separate from today's safe-to-spend limit.`
       }
     ];
 
@@ -149,7 +263,7 @@ export async function triggerBudgetWarning(spentThisMonth: number, monthlyIncome
         body: randomMsg.body,
         sound: true,
       },
-      trigger: null, // trigger immediately
+      trigger: null,
     });
   } catch (error) {
     console.log('Error triggering budget warning notification:', error);

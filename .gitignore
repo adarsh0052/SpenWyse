@@ -39,7 +39,22 @@ yarn-error.*
 
 # generated native folders
 /ios
-/android
+
+
+# Keep the custom native SMS and home-widget implementation reviewable/buildable.
+!/android/
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/app/build/
+/android/app/.cxx/
+/android/local.properties
+/android/app/debug.keystore
+
+# Local reports, scratch scripts, and temporary pre-change snapshots
+/output/
+/scratch/
+/.codex-prechange.patch
 
 
 .vscode

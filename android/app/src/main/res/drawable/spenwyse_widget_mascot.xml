@@ -1,0 +1,40 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+  android:width="72dp"
+  android:height="72dp"
+  android:viewportWidth="96"
+  android:viewportHeight="96">
+
+  <!-- A little savings sprout holding today's calendar. -->
+  <path
+    android:fillColor="#B7D99A"
+    android:pathData="M47,18 C40,7 28,10 29,23 C19,21 14,29 19,38 C13,48 21,58 32,58 L34,78 C34,85 40,89 46,86 L49,80 L53,86 C60,89 66,84 65,77 L64,57 C76,57 83,48 78,39 C84,29 77,20 67,22 C63,13 53,12 47,18 Z" />
+  <path
+    android:fillColor="#8FC879"
+    android:pathData="M25,26 C22,20 28,16 33,20 C30,22 29,25 29,29 Z M62,18 C68,14 73,18 72,24 C69,22 66,22 63,24 Z" />
+
+  <path android:fillColor="#FFFFFF" android:pathData="M32,34 C32,30 35,28 38,30 C41,32 40,37 37,38 C34,39 32,37 32,34 Z" />
+  <path android:fillColor="#FFFFFF" android:pathData="M52,33 C52,29 56,27 59,30 C62,33 60,37 57,38 C54,38 52,36 52,33 Z" />
+  <path android:fillColor="#285B43" android:pathData="M36,33 C36,31 38,31 38,33 C38,35 36,35 36,33 Z M56,32 C56,30 58,30 58,32 C58,34 56,34 56,32 Z" />
+  <path
+    android:fillColor="#D9866A"
+    android:pathData="M43,41 C46,39 50,39 53,41 C51,46 47,47 43,41 Z" />
+  <path
+    android:strokeColor="#527B53"
+    android:strokeWidth="1.5"
+    android:strokeLineCap="round"
+    android:fillColor="#00000000"
+    android:pathData="M42,49 C46,53 51,53 55,49" />
+
+  <!-- Arms curve around the calendar. -->
+  <path
+    android:strokeColor="#83B96C"
+    android:strokeWidth="7"
+    android:strokeLineCap="round"
+    android:fillColor="#00000000"
+    android:pathData="M24,55 C29,61 37,62 43,58 M62,57 C68,59 73,56 76,52" />
+
+  <path android:fillColor="#FFF4DF" android:pathData="M47,53 L79,53 L79,79 C79,81 77,83 75,83 L51,83 C49,83 47,81 47,79 Z" />
+  <path android:fillColor="#D58A54" android:pathData="M47,57 L79,57 L79,63 L47,63 Z" />
+  <path android:fillColor="#FFF4DF" android:pathData="M54,50 C55,50 56,51 56,53 L56,59 C56,61 55,62 54,62 C53,62 52,61 52,59 L52,53 C52,51 53,50 54,50 Z M72,50 C73,50 74,51 74,53 L74,59 C74,61 73,62 72,62 C71,62 70,61 70,59 L70,53 C70,51 71,50 72,50 Z" />
+  <path android:fillColor="#78AFA0" android:pathData="M52,67 L57,67 L57,72 L52,72 Z M61,67 L66,67 L66,72 L61,72 Z M70,67 L75,67 L75,72 L70,72 Z M52,75 L57,75 L57,80 L52,80 Z M61,75 L66,75 L66,80 L61,80 Z" />
+</vector>
