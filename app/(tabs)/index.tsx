@@ -1,514 +1,124 @@
-import React, { useMemo, useState, ComponentProps, useCallback } from 'react';
-import { 
-  View, 
-  Text, 
-  StyleSheet, 
-  ScrollView, 
-  Pressable, 
-  StatusBar 
-} from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Ionicons } from '@expo/vector-icons';
+import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, Modal, Pressable, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-
-import { useOnboarding } from '../../context/OnboardingContext';
-import { calculateFinanceSnapshot } from '../../services/finance';
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { supabase } from '../../services/supabase';
-import { checkAndProcessMonthEnd } from '../../services/monthProcessor';
-import { scheduleDailyReminder } from '../../services/notifications';
+import { normalizeMoney } from '../../services/finance';
+import { refreshBudgetOverview } from '../../services/budgetRepository';
+import { updateHomeWidget } from '../../services/nativeFeatures';
+import { cancelCommitmentReminder, scheduleCommitmentReminder } from '../../services/notifications';
+import SharedExpenseNotice from '../../components/SharedExpenseNotice';
+import SharedSavingsNotice from '../../components/SharedSavingsNotice';
 
-type IconName = ComponentProps<typeof Ionicons>['name'];
+const ink = '#172C2B';
+const muted = '#71817B';
+const green = '#176B58';
+const bg = '#F5F7F4';
+const money = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
 
-interface RecentExpense {
-  title: string;
-  cat: string;
-  price: string;
-  time: string;
-  icon: IconName;
-  color: string;
-}
-
-interface WeekDay {
-  label: string;      
-  dateKey: string;    
-  total: number;      
-}
-
-function getLocalDateKey(date: Date) {
-  const year = date.getFullYear();
-
-  const month = String(
-    date.getMonth() + 1
-  ).padStart(2, '0');
-
-  const day = String(
-    date.getDate()
-  ).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
-}
-
-function buildWeekDays(): WeekDay[] {
-  const now = new Date();
-  const dayOfWeek = now.getDay(); 
-  
-  const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
-  
-  const monday = new Date(now);
-  
-  monday.setDate(now.getDate() + diffToMonday);
-  monday.setHours(0, 0, 0, 0); 
-
-  const labels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(monday);
-    d.setDate(monday.getDate() + i);
-    return { 
-      label: labels[i], 
-      dateKey: getLocalDateKey(d),
-      total: 0 
-    };
-  });
-}
-
-function formatYLabel(val: number): string {
-  if (val >= 100000) return `₹${(val / 100000).toFixed(1)}L`;
-  if (val >= 1000) return `₹${(val / 1000).toFixed(val % 1000 === 0 ? 0 : 1)}k`;
-  return `₹${val}`;
-}
-
-export default function Dashboard() {
-  const { data } = useOnboarding();
-  const insets = useSafeAreaInsets(); 
-  const router = useRouter(); 
-  
-  const [selectedDayIndex, setSelectedDayIndex] = useState<number>(0); 
-  const [profile, setProfile] = useState<any>(null); 
+export default function Home() {
+  const insets = useSafeAreaInsets();
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
-  const [expenses, setExpenses] = useState<RecentExpense[]>([]); 
-  const [weekDays, setWeekDays] = useState<WeekDay[]>(buildWeekDays()); 
-  const [allocations, setAllocations] = useState<any[]>([]); 
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState('');
+  const [snapshot, setSnapshot] = useState<any>(null);
+  const [transactions, setTransactions] = useState<any[]>([]);
+  const [commitments, setCommitments] = useState<any[]>([]);
+  const [billModal, setBillModal] = useState(false);
+  const [billTitle, setBillTitle] = useState('');
+  const [billAmount, setBillAmount] = useState('');
+  const [billDueDate, setBillDueDate] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); });
+  const [billRecurrence, setBillRecurrence] = useState<'once'|'weekly'|'monthly'|'yearly'>('once');
+  const [isSubscription, setIsSubscription] = useState(false);
+  const [billSaving, setBillSaving] = useState(false);
+  const [payingId, setPayingId] = useState('');
 
-  const totalAllocated = allocations.reduce((sum, item) => sum + item.amount, 0);
-
-  const finance = calculateFinanceSnapshot({
-    income: profile?.monthly_income || 0,
-    spent: profile?.current_month_spent || 0,
-    commitments: totalAllocated,
-  });
-
-  const {
-    income,
-    spent: spentTillNow,
-    flexiblePool: remainingSafeToSpend,
-    dailySpendLimit: dailyLimit,
-    remainingDays: daysLeft,
-  } = finance;
-
-  const spentPct = income > 0 ? Math.min((spentTillNow / income) * 100, 100) : 0;
-
-  const getLocalDateKey = (date: Date) => {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-
-  return `${year}-${month}-${day}`;
-};
-
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    if (hour < 12) return 'Good Morning,';
-    if (hour < 17) return 'Good Afternoon,';
-    return 'Good Evening,';
+  const load = useCallback(async (pullRefresh = false) => {
+    setError('');
+    if (pullRefresh) setRefreshing(true);
+    else setLoading(true);
+    try {
+      const overview = await refreshBudgetOverview();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Sign in to view your plan.');
+      const [tx, bills] = await Promise.all([
+        supabase.from('expenses').select('id,expense,category,amount,expense_day,created_at').eq('user_id', user.id).order('expense_day', { ascending: false }).order('created_at', { ascending: false }).limit(5),
+        supabase.from('financial_commitments').select('id,title,amount,due_date,category,recurrence').eq('user_id', user.id).eq('status', 'active').order('due_date').limit(3),
+      ]);
+      if (tx.error) throw tx.error;
+      if (bills.error && bills.error.code !== '42P01') throw bills.error;
+      const data = { ...overview, bills: bills.data || [] };
+      setSnapshot(data); setTransactions(tx.data || []); setCommitments(data.bills);
+      updateHomeWidget(overview.dailyLimit, normalizeMoney(overview.today.flexible_spent));
+    } catch (e: any) { setError(e?.message || 'Could not load your money overview.'); }
+    finally { if (pullRefresh) setRefreshing(false); else setLoading(false); }
   }, []);
 
-  const initials = profile?.full_name
-    ? profile.full_name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
-    : 'A';
-  
-  const firstName = profile?.full_name 
-    ? profile.full_name.split(' ')[0] 
-    : 'User';
-
-  const fetchProfile = useCallback(async () => {
-    setLoading(true);
+  useFocusEffect(useCallback(() => { void load(); }, [load]));
+  const profile = snapshot?.profile;
+  const dailyLimit = snapshot?.dailyLimit || 0;
+  const spent = normalizeMoney(snapshot?.today?.flexible_spent);
+  const leftToday = Math.max(dailyLimit - spent, 0);
+  const due = commitments.reduce((n, x) => n + normalizeMoney(x.amount), 0);
+  const monthlyIncome = normalizeMoney(profile?.monthly_income);
+  const monthSpend = normalizeMoney(profile?.current_month_spent);
+  const projected = Math.max(normalizeMoney(snapshot?.poolRemaining), 0);
+  const saveBill = async () => {
+    const amount = Number(billAmount.replace(/,/g, '').trim());
+    if (!billTitle.trim() || !Number.isFinite(amount) || amount <= 0) { setError('Enter a bill name and an amount greater than zero.'); return; }
+    setBillSaving(true);
     try {
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return; 
+      if (!user) throw new Error('Sign in to save a commitment.');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(billDueDate) || Number.isNaN(Date.parse(`${billDueDate}T12:00:00`))) throw new Error('Enter a due date in YYYY-MM-DD format.');
+      const { data: commitment, error: insertError } = await supabase.from('financial_commitments').insert({ user_id:user.id, title:billTitle.trim(), amount, due_date:billDueDate, category:'Bills', recurrence:billRecurrence, is_subscription:isSubscription }).select('id').single();
+      if (insertError) throw insertError;
+      if (commitment?.id) void scheduleCommitmentReminder(commitment.id, billTitle.trim(), amount, billDueDate);
+      setBillModal(false); setBillTitle(''); setBillAmount(''); await load();
+    } catch (e:any) { setError(e?.message || 'Could not save that commitment. Apply the latest database migration first.'); }
+    finally { setBillSaving(false); }
+  };
+  const markPaid = async (id:string) => { setPayingId(id); setError(''); try { const {error:e}=await supabase.rpc('pay_financial_commitment',{p_commitment_id:id,p_paid_on:new Date().toISOString().slice(0,10)}); if(e) throw e; await cancelCommitmentReminder(id); await load(); } catch(e:any) { setError(e?.message||'Could not mark this bill paid.'); } finally { setPayingId(''); } };
 
-      const { data: profileData } = await supabase
-        .from('profiles')
-        .select('*')
-        .eq('id', user.id)
-        .single();
-
-      const { data: allocationsData } = await supabase
-        .from('allocations')
-        .select('*')
-        .eq('user_id', user.id);
-
-      setProfile(profileData);
-      
-      await checkAndProcessMonthEnd(); 
-      setAllocations(allocationsData || []);
-
-      const week = buildWeekDays();
-      const weekStart = week[0].dateKey; 
-      const weekEnd = week[6].dateKey;  
-
-      const { data: allWeekData } = await supabase
-        .from('expenses')
-        .select('*')
-        .eq('user_id', user.id)
-        .gte('created_at', `${weekStart}T00:00:00`) 
-        .lte('created_at', `${weekEnd}T23:59:59`)   
-        .order('created_at', { ascending: false });
-
-      const updatedWeek = week.map((day) => {
-        const total = (allWeekData || [])
-          .filter((item: any) => item.created_at?.slice(0, 10) === day.dateKey)
-          .reduce((sum: number, item: any) => sum + (item.amount || 0), 0);
-        return { ...day, total };
-        
-      });
-
-      setWeekDays(updatedWeek);
-
-      const todayKey =
-  getLocalDateKey(new Date());
-      const todayIdx = updatedWeek.findIndex((d) => d.dateKey === todayKey);
-      if (todayIdx !== -1) setSelectedDayIndex(todayIdx);
-
-      const formattedExpenses = (allWeekData || []).slice(0, 3).map((item: any) => ({
-        title: item.expense,
-        cat: item.category,
-        price: item.amount.toString(),
-        time: 'Recently',
-        icon: 'wallet' as IconName, 
-        color: '#166534',
-      }));
-
-      setExpenses(formattedExpenses);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
- 
-
-  useFocusEffect(
-    useCallback(() => {
-      fetchProfile();
-      scheduleDailyReminder(20, 0); // Schedule daily at 8:00 PM
-    }, [fetchProfile])
-  );
-
-  return (
-    <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
-
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <View style={styles.headerInnerLeftAligned}>
-          <View style={styles.headerGreetingCol}>
-            <Text style={styles.headerGreetingText}>{greeting}</Text>
-            <Text style={styles.headerNameText}>{firstName}</Text>
-          </View>
-          
-          <Pressable 
-            style={({ pressed }) => [styles.headerAvatarBtn, pressed && { opacity: 0.8 }]} 
-            onPress={() => router.push('/profile')}
-          >
-            <View style={styles.avatar}>
-              <Text style={styles.avatarText}>{initials}</Text>
-            </View>
-          </Pressable>
-        </View>
+  return <View style={s.page}>
+    <StatusBar barStyle="dark-content" backgroundColor={bg} />
+    <ScrollView contentContainerStyle={[s.content, { paddingTop: insets.top + 14, paddingBottom: 120 }]} showsVerticalScrollIndicator={false} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void load(true)} tintColor={green} colors={[green]} />}>
+      <View style={s.top}><View><Text style={s.title}>Your money, in view.</Text><Text style={s.greeting}>A clear view of today and what’s ahead.</Text></View><Pressable onPress={() => router.push('/(tabs)/profile')} style={s.avatar}><Ionicons name="person-outline" size={20} color={green}/></Pressable></View>
+      {error ? <Pressable style={s.error} onPress={() => void load()}><Text style={s.errorText}>{error}  Tap to retry</Text></Pressable> : null}
+      <SharedExpenseNotice />
+      <SharedSavingsNotice />
+      <View style={s.hero}>
+        <View style={s.heroTop}><Text style={s.heroLabel}>SAFE TO SPEND TODAY</Text><View style={s.live}><View style={s.dot}/><Text style={s.liveText}>LIVE PLAN</Text></View></View>
+        {loading ? <ActivityIndicator color="white" style={{ alignSelf:'flex-start', marginVertical:16 }} /> : <Text style={s.heroAmount}>{money(leftToday)}</Text>}
+        <Text style={s.heroSub}>After today’s spending and planned commitments</Text>
+        <View style={s.bar}><View style={[s.barFill,{width:`${dailyLimit ? Math.min(spent/dailyLimit*100,100):0}%`}]} /></View>
+        <View style={s.heroFoot}><Text style={s.heroTiny}>{money(spent)} spent</Text><Text style={s.heroTiny}>{money(dailyLimit)} daily allocation</Text></View>
       </View>
-
-      <ScrollView 
-        showsVerticalScrollIndicator={false} 
-        contentContainerStyle={styles.scrollContent}
-      >
-        <View style={styles.heroCardWrapper}>
-          <LinearGradient colors={['#166534', '#064E3B']} style={styles.heroCard}>
-            <View style={styles.textureCircle1} />
-            <View style={styles.textureCircle2} />
-            
-            <View style={styles.heroContentZIndex}>
-              <Text style={styles.heroLabel}>Safe to Spend Today</Text>
-              
-              <View style={styles.amountRow}>
-                <Text style={styles.currency}>₹</Text>
-                <Text style={styles.mainAmount}>{Math.floor(dailyLimit).toLocaleString()}</Text>
-              </View>
-
-              <View style={styles.simpleBarContainer}>
-                <View style={[styles.barSegment, { width: `${spentPct}%`, backgroundColor: '#F87171' }]} />
-                <View style={[styles.barSegment, { flex: 1, backgroundColor: 'rgba(255,255,255,0.2)' }]} />
-              </View>
-
-              <View style={styles.legendRow}>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: '#F87171' }]} />
-                  <Text style={styles.legendText}>Spent</Text>
-                </View>
-                <View style={styles.legendItem}>
-                  <View style={[styles.legendDot, { backgroundColor: '#FFFFFF' }]} />
-                  <Text style={styles.legendText}>Remaining</Text>
-                </View>
-              </View>
-
-              <View style={styles.heroFooter}>
-                <Text style={styles.heroSubLabel}>₹{remainingSafeToSpend.toLocaleString()} left</Text>
-                <Text style={styles.heroSubLabel}>{daysLeft} days left</Text>
-              </View>
-            </View>
-          </LinearGradient>
-        </View>
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Weekly Spending</Text>
-        </View>
-
-        {(() => {
-          const hasWeekData = weekDays.some((d) => d.total > 0);
-          if (!hasWeekData) return (
-            <View style={styles.emptyCard}>
-              <Ionicons name="bar-chart-outline" size={36} color="#94A3B8" />
-              <Text style={styles.emptyTitle}>No spending data yet</Text>
-              <Text style={styles.emptyText}>Trends will appear once you log expenses.</Text>
-            </View>
-          );
-
-          const maxTotal = Math.max(...weekDays.map((d) => d.total), 1);
-          const niceStep = Math.ceil((maxTotal / 2) / 100) * 100; 
-          const yMax = niceStep * 2; 
-
-          return (
-            <View style={styles.chartContainer}>
-              <View style={styles.chartTooltipRow}>
-                <Text style={styles.chartTooltipDay}>
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][selectedDayIndex]}
-                </Text>
-                <Text style={styles.chartTooltipAmount}>
-                  {weekDays[selectedDayIndex].total > 0 
-                    ? `₹${weekDays[selectedDayIndex].total.toLocaleString()}` 
-                    : 'No expenses'}
-                </Text>
-              </View>
-
-              <View style={styles.chartBody}>
-                <View style={styles.yAxis}>
-                  <Text style={styles.yAxisLabel}>{formatYLabel(yMax)}</Text>
-                  <Text style={styles.yAxisLabel}>{formatYLabel(niceStep)}</Text>
-                  <Text style={styles.yAxisLabel}>0</Text>
-                </View>
-
-                <View style={styles.graphArea}>
-                  <View style={[styles.gridLine, { top: 0 }]} />
-                  <View style={[styles.gridLine, { top: '50%' }]} />
-                  <View style={[styles.gridLine, { bottom: 0 }]} />
-
-                  <View style={styles.barsContainer}>
-                    {weekDays.map((day, i) => {
-                      const isSelected = i === selectedDayIndex;
-                      const heightPct = day.total > 0 ? Math.max((day.total / yMax) * 100, 4) : 0;
-
-                      return (
-                        <Pressable key={day.dateKey} style={styles.barWrapper} onPress={() => setSelectedDayIndex(i)}>
-                          {day.total === 0 ? (
-                            <View style={styles.emptyBarPlaceholder} />
-                          ) : (
-                            <View style={[
-                              styles.thinBar, 
-                              { 
-                                height: `${heightPct}%`, 
-                                backgroundColor: '#166534', 
-                                opacity: isSelected ? 1 : 0.25, 
-                                width: isSelected ? 14 : 8 
-                              }
-                            ]} />
-                          )}
-                        </Pressable>
-                      );
-                    })}
-                  </View>
-                </View>
-              </View>
-
-              <View style={styles.xAxis}>
-                <View style={styles.xAxisSpacer} />
-                <View style={styles.xAxisLabelsContainer}>
-                  {weekDays.map((day, i) => (
-                    <Text key={day.dateKey} style={[styles.dayLabel, i === selectedDayIndex && styles.dayLabelActive]}>
-                      {day.label}
-                    </Text>
-                  ))}
-                </View>
-              </View>
-            </View>
-          );
-        })()}
-
-        <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>Recent Activity</Text>
-        </View>
-
-        {expenses.length === 0 ? (
-          <View style={styles.emptyCard}>
-            <Ionicons name="receipt-outline" size={36} color="#94A3B8" />
-            <Text style={styles.emptyTitle}>No expenses logged</Text>
-            <Text style={styles.emptyText}>Your recent transactions will show up here.</Text>
-          </View>
-        ) : (
-          <View style={styles.recentActivityCard}>
-            {expenses.map((item, i) => (
-              <View key={i} style={[styles.expenseItem, i === expenses.length - 1 && { borderBottomWidth: 0 }]}>
-                <View style={[styles.expenseIcon, { backgroundColor: `${item.color}15` }]}>
-                  <Ionicons name={item.icon} size={22} color={item.color} />
-                </View>
-                <View style={styles.expenseInfo}>
-                  <Text style={styles.expenseTitle}>{item.title}</Text>
-                  <Text style={styles.expenseMeta}>{item.cat}</Text>
-                </View>
-                <Text style={styles.expensePrice}>-₹{item.price}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-
-        <View style={{ height: 120 }} />
-      </ScrollView>
-    </View>
-  );
+      <View style={s.metrics}>
+        <View style={s.metric}><Text style={s.metricLabel}>MONTH SPEND</Text><Text style={s.metricValue}>{money(monthSpend)}</Text><Text style={s.metricNote}>of {money(monthlyIncome)} income</Text></View>
+        <View style={[s.metric,{marginRight:0}]}><Text style={s.metricLabel}>PROJECTED FLEXIBLE</Text><Text style={s.metricValue}>{money(projected)}</Text><Text style={s.metricNote}>after goals & upcoming bills</Text></View>
+      </View>
+      <View style={s.sectionHead}><Text style={s.sectionTitle}>Cash flow ahead</Text><Pressable onPress={() => router.push('/(tabs)/analytics')}><Text style={s.link}>Forecast ↗</Text></Pressable></View>
+      <View style={s.card}><View style={s.forecastIcon}><Ionicons name="trending-up-outline" size={20} color={green}/></View><View style={{flex:1}}><Text style={s.cardTitle}>Month-end estimate</Text><Text style={s.cardSub}>Based on your current plan and recorded commitments</Text></View><Text style={s.forecastAmount}>{money(projected)}</Text></View>
+      <View style={s.sectionHead}><Text style={s.sectionTitle}>Coming up</Text><Pressable onPress={() => setBillModal(true)}><Text style={s.link}>+ Add bill</Text></Pressable></View>
+      {commitments.length ? commitments.map((item) => <View key={item.id} style={s.rowCard}><View style={s.smallIcon}><Ionicons name="calendar-outline" size={18} color={green}/></View><View style={{flex:1}}><Text style={s.cardTitle}>{item.title}</Text><Text style={s.cardSub}>{new Date(`${item.due_date}T12:00:00`).toLocaleDateString('en-IN',{day:'numeric',month:'short'})} · {item.category || 'Commitment'}{item.recurrence && item.recurrence!=='once'?` · ${item.recurrence}`:''}</Text></View><Text style={s.txAmount}>{money(normalizeMoney(item.amount))}</Text><Pressable disabled={payingId===item.id} onPress={()=>void markPaid(item.id)} style={s.paidBtn}><Text style={s.paidText}>{payingId===item.id?'…':'Paid'}</Text></Pressable></View>) : <View style={s.card}><View style={s.smallIcon}><Ionicons name="calendar-outline" size={18} color={green}/></View><View style={{flex:1}}><Text style={s.cardTitle}>No upcoming bills added</Text><Text style={s.cardSub}>Add rent or a bill to make your forecast more useful.</Text></View></View>}
+      <View style={s.sectionHead}><Text style={s.sectionTitle}>Recent activity</Text><Pressable onPress={() => router.push('/activity')}><Text style={s.link}>See all ↗</Text></Pressable></View>
+      {transactions.length ? transactions.slice(0,3).map((tx) => <View key={tx.id} style={s.rowCard}><View style={s.smallIcon}><Ionicons name="arrow-down-outline" size={18} color={green}/></View><View style={{flex:1}}><Text style={s.cardTitle}>{tx.expense || tx.category}</Text><Text style={s.cardSub}>{tx.category} · {tx.expense_day || ''}</Text></View><Text style={s.txAmount}>−{money(normalizeMoney(tx.amount))}</Text></View>) : <View style={s.card}><Text style={s.cardSub}>Your transactions will appear here.</Text></View>}
+      <Pressable style={s.toolsButton} onPress={() => router.push('/tools')}><View style={s.toolsButtonIcon}><Ionicons name="grid-outline" size={18} color={green}/></View><View style={{flex:1}}><Text style={s.cardTitle}>Explore all tools</Text><Text style={s.cardSub}>Imports, goals, splits, scenarios and more</Text></View><Ionicons name="chevron-forward" size={17} color={muted}/></Pressable>
+    </ScrollView>
+    <Modal visible={billModal} transparent animationType="slide" onRequestClose={() => setBillModal(false)}>
+      <View style={s.modalBackdrop}><View style={s.modalCard}><Text style={s.modalTitle}>Add a commitment</Text><Text style={s.modalHint}>This planned bill affects your forecast, not your transaction history.</Text>
+        <TextInput value={billTitle} onChangeText={setBillTitle} placeholder="e.g. Rent" placeholderTextColor="#87938E" style={s.input} />
+        <View style={s.amountInput}><Text style={s.rupee}>₹</Text><TextInput value={billAmount} onChangeText={setBillAmount} keyboardType="decimal-pad" placeholder="Amount" placeholderTextColor="#87938E" style={[s.input,{flex:1,marginBottom:0,borderWidth:0}]} /></View>
+        <TextInput value={billDueDate} onChangeText={setBillDueDate} placeholder="Due date (YYYY-MM-DD)" placeholderTextColor="#87938E" style={s.input} />
+        <View style={s.recurrences}>{(['once','weekly','monthly','yearly'] as const).map((item)=><Pressable key={item} onPress={()=>setBillRecurrence(item)} style={[s.recurrencePill,billRecurrence===item&&s.recurrenceActive]}><Text style={[s.recurrenceText,billRecurrence===item&&s.recurrenceTextActive]}>{item}</Text></Pressable>)}</View>
+        <Pressable onPress={()=>setIsSubscription(v=>!v)} style={s.subscriptionToggle}><Ionicons name={isSubscription?'checkbox':'square-outline'} size={18} color={green}/><Text style={s.modalHint}>Subscription renewal</Text></Pressable>
+        <View style={s.modalActions}><Pressable onPress={() => setBillModal(false)} style={s.cancel}><Text style={s.cancelText}>Cancel</Text></Pressable><Pressable onPress={() => void saveBill()} style={s.save}>{billSaving ? <ActivityIndicator color="white"/> : <Text style={s.saveText}>Save bill</Text>}</Pressable></View>
+      </View></View>
+    </Modal>
+  </View>;
 }
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#FFFFFF' },
-  
-  // Header Redesign
-  header: { 
-    backgroundColor: '#166534', 
-    paddingBottom: 20, 
-    borderBottomLeftRadius: 24, 
-    borderBottomRightRadius: 24,
-    elevation: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-  },
-  headerInnerLeftAligned: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 24,
-  },
-  headerGreetingCol: {
-    flex: 1,
-    justifyContent: 'center',
-  },
-  headerGreetingText: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: 'rgba(255,255,255,0.85)',
-    letterSpacing: 0.5,
-  },
-  headerNameText: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: -0.5,
-    marginTop: 2,
-  },
-  headerAvatarBtn: {
-    marginLeft: 16,
-  },
-  avatar: { 
-    width: 46, 
-    height: 46, 
-    borderRadius: 23, 
-    backgroundColor: '#FFFFFF', 
-    justifyContent: 'center', 
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.15,
-    shadowRadius: 4,
-    elevation: 4,
-  },
-  avatarText: { color: '#166534', fontWeight: '800', fontSize: 18 },
 
-  // Scroll Content
-  scrollContent: { paddingHorizontal: 24, paddingTop: 24 },
-
-  // Hero Card with Textures
-  heroCardWrapper: {
-    borderRadius: 28,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: '#D1FAE5',
-    elevation: 4,
-    shadowColor: '#166534',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.1,
-    shadowRadius: 16,
-    marginBottom: 32,
-  },
-  heroCard: { padding: 28, position: 'relative' },
-  textureCircle1: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: '#FFFFFF', opacity: 0.05, top: -70, right: -50 },
-  textureCircle2: { position: 'absolute', width: 140, height: 140, borderRadius: 70, backgroundColor: '#86EFAC', opacity: 0.1, bottom: -30, left: -30 },
-  heroContentZIndex: { zIndex: 10 },
-  heroLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 11, fontWeight: '700', letterSpacing: 1.5, textTransform: 'uppercase' },
-  amountRow: { flexDirection: 'row', alignItems: 'flex-start', marginTop: 10 },
-  currency: { color: '#FFFFFF', fontSize: 32, fontWeight: '800', marginRight: 4, marginTop: 4 },
-  mainAmount: { color: '#FFFFFF', fontSize: 56, fontWeight: '800', letterSpacing: -2 },
-  simpleBarContainer: { width: '100%', height: 8, backgroundColor: 'rgba(255,255,255,0.15)', borderRadius: 4, marginTop: 24, flexDirection: 'row', overflow: 'hidden' },
-  barSegment: { height: '100%' },
-  legendRow: { flexDirection: 'row', gap: 20, marginTop: 16 },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { color: 'rgba(255,255,255,0.85)', fontSize: 12, fontWeight: '500' },
-  heroFooter: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 24, paddingTop: 18, borderTopWidth: 1, borderTopColor: 'rgba(255,255,255,0.15)' },
-  heroSubLabel: { color: '#FFFFFF', fontSize: 13, fontWeight: '600' },
-
-  // Section Headers
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
-  sectionTitle: { fontSize: 20, fontWeight: '700', color: '#0F172A' },
-  
-  // Weekly Chart
-  chartContainer: { backgroundColor: '#FFFFFF', padding: 24, borderRadius: 24, borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 32, elevation: 2, shadowColor: '#94A3B8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 8 },
-  chartTooltipRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 },
-  chartTooltipDay: { fontSize: 14, fontWeight: '700', color: '#64748B' },
-  chartTooltipAmount: { fontSize: 18, fontWeight: '800', color: '#0F172A' },
-  chartBody: { flexDirection: 'row', height: 160 },
-  yAxis: { width: 36, justifyContent: 'space-between', paddingVertical: 2 },
-  yAxisLabel: { fontSize: 11, fontWeight: '500', color: '#94A3B8' },
-  graphArea: { flex: 1, position: 'relative', marginLeft: 4 },
-  gridLine: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: '#F1F5F9' },
-  barsContainer: { flex: 1, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
-  barWrapper: { flex: 1, alignItems: 'center', height: '100%', justifyContent: 'flex-end' },
-  thinBar: { borderRadius: 6, zIndex: 1 },
-  emptyBarPlaceholder: { width: 8, height: 4, borderRadius: 2, backgroundColor: '#E2E8F0' },
-  xAxis: { flexDirection: 'row', marginTop: 12, alignItems: 'center' },
-  xAxisSpacer: { width: 40 },
-  xAxisLabelsContainer: { flex: 1, flexDirection: 'row', justifyContent: 'space-between' },
-  dayLabel: { flex: 1, textAlign: 'center', fontSize: 12, color: '#94A3B8', fontWeight: '500' },
-  dayLabelActive: { color: '#166534', fontWeight: '700' },
-
-  // Recent Activity
-  recentActivityCard: { backgroundColor: '#FFFFFF', borderRadius: 24, padding: 10, borderWidth: 1, borderColor: '#E2E8F0', elevation: 2, shadowColor: '#94A3B8', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.05, shadowRadius: 8 },
-  expenseItem: { flexDirection: 'row', alignItems: 'center', paddingVertical: 16, paddingHorizontal: 10, borderBottomWidth: 1, borderBottomColor: '#F1F5F9' },
-  expenseIcon: { width: 48, height: 48, borderRadius: 16, justifyContent: 'center', alignItems: 'center' },
-  expenseInfo: { flex: 1, marginHorizontal: 16 },
-  expenseTitle: { fontSize: 16, fontWeight: '700', color: '#0F172A' },
-  expenseMeta: { fontSize: 13, color: '#64748B', marginTop: 4, fontWeight: '500' },
-  expensePrice: { fontSize: 16, fontWeight: '800', color: '#0F172A' },
-
-  // Empty State
-  emptyCard: { backgroundColor: '#F8FAFC', borderRadius: 24, paddingVertical: 40, paddingHorizontal: 24, justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: '#E2E8F0', marginBottom: 32 },
-  emptyTitle: { fontSize: 18, fontWeight: '700', color: '#0F172A', marginTop: 16 },
-  emptyText: { fontSize: 14, fontWeight: '500', color: '#64748B', textAlign: 'center', lineHeight: 22, marginTop: 8 },
-});
+const s: any = StyleSheet.create({page:{flex:1,backgroundColor:bg},content:{paddingHorizontal:20,width:'100%',maxWidth:860,alignSelf:'center'},top:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:20},title:{fontSize:25,fontWeight:'800',color:ink,letterSpacing:-.6,marginTop:5},greeting:{fontSize:12,color:muted,marginTop:5},avatar:{width:42,height:42,borderRadius:15,backgroundColor:'#E6EFE9',alignItems:'center',justifyContent:'center'},hero:{backgroundColor:'#155F50',borderRadius:26,padding:22,marginBottom:14,overflow:'hidden'},heroTop:{flexDirection:'row',justifyContent:'space-between',alignItems:'center'},heroLabel:{fontSize:10,fontWeight:'800',letterSpacing:1.4,color:'#C9E3D8'},live:{flexDirection:'row',alignItems:'center',gap:6},dot:{width:7,height:7,borderRadius:4,backgroundColor:'#91D3A7'},liveText:{fontSize:9,fontWeight:'800',letterSpacing:1,color:'#D7EAE1'},heroAmount:{fontSize:48,fontWeight:'800',letterSpacing:-1.6,color:'white',marginTop:14},heroSub:{fontSize:12,color:'#D0E4DC',marginTop:2},bar:{height:7,borderRadius:5,backgroundColor:'#FFFFFF30',marginTop:23,overflow:'hidden'},barFill:{height:'100%',borderRadius:5,backgroundColor:'#C9E59A'},heroFoot:{flexDirection:'row',justifyContent:'space-between',marginTop:11},heroTiny:{fontSize:11,color:'#D0E4DC',fontWeight:'600'},metrics:{flexDirection:'row',marginBottom:24},metric:{flex:1,backgroundColor:'white',padding:16,borderRadius:19,marginRight:10,borderWidth:1,borderColor:'#E7ECE8'},metricLabel:{fontSize:9,fontWeight:'800',letterSpacing:1,color:muted},metricValue:{fontSize:21,fontWeight:'800',color:ink,marginTop:9},metricNote:{fontSize:10,color:muted,marginTop:4},sectionHead:{flexDirection:'row',justifyContent:'space-between',alignItems:'center',marginBottom:11,marginTop:4},sectionTitle:{fontSize:17,fontWeight:'800',color:ink},link:{fontSize:12,fontWeight:'700',color:green},card:{flexDirection:'row',alignItems:'center',gap:12,backgroundColor:'white',padding:15,borderRadius:18,borderWidth:1,borderColor:'#E7ECE8',marginBottom:18},forecastIcon:{width:40,height:40,borderRadius:14,backgroundColor:'#E9F2EC',alignItems:'center',justifyContent:'center'},cardTitle:{fontSize:13,fontWeight:'700',color:ink},cardSub:{fontSize:10,color:muted,marginTop:4,lineHeight:15},forecastAmount:{fontSize:15,fontWeight:'800',color:green},rowCard:{flexDirection:'row',alignItems:'center',gap:11,backgroundColor:'white',padding:13,borderRadius:16,marginBottom:8,borderWidth:1,borderColor:'#E7ECE8'},smallIcon:{width:36,height:36,borderRadius:12,backgroundColor:'#EAF2ED',alignItems:'center',justifyContent:'center'},txAmount:{fontSize:13,fontWeight:'800',color:ink},paidBtn:{backgroundColor:'#EAF2EC',paddingVertical:6,paddingHorizontal:9,borderRadius:9},paidText:{fontSize:10,fontWeight:'800',color:green},toolsButton:{flexDirection:'row',alignItems:'center',gap:12,padding:15,backgroundColor:'white',borderRadius:17,borderWidth:1,borderColor:'#E7ECE8',marginTop:12,marginBottom:18},toolsButtonIcon:{width:38,height:38,borderRadius:13,backgroundColor:'#EAF2ED',alignItems:'center',justifyContent:'center'},error:{padding:12,borderRadius:12,backgroundColor:'#FCE9E5',marginBottom:12},errorText:{fontSize:12,color:'#9A3B30'},modalBackdrop:{flex:1,justifyContent:'flex-end',backgroundColor:'#10201D90'},modalCard:{backgroundColor:'white',padding:24,paddingBottom:38,borderTopLeftRadius:26,borderTopRightRadius:26},modalTitle:{fontSize:22,fontWeight:'800',color:ink},modalHint:{fontSize:12,color:muted,marginTop:7,marginBottom:15,lineHeight:17},input:{height:52,borderRadius:14,borderWidth:1,borderColor:'#E1E9E3',paddingHorizontal:15,marginBottom:11,color:ink,fontSize:15,backgroundColor:'#FBFCFA'},amountInput:{height:52,borderRadius:14,borderWidth:1,borderColor:'#E1E9E3',paddingHorizontal:15,marginBottom:8,color:ink,fontSize:15,backgroundColor:'#FBFCFA',flexDirection:'row',alignItems:'center'},rupee:{fontSize:17,fontWeight:'700',color:green,marginRight:9},modalActions:{flexDirection:'row',gap:10,marginTop:8},cancel:{flex:1,backgroundColor:'#EDF2EE',borderRadius:14,alignItems:'center',justifyContent:'center',height:50},cancelText:{fontWeight:'700',color:ink},save:{flex:1,backgroundColor:green,borderRadius:14,alignItems:'center',justifyContent:'center',height:50},saveText:{fontWeight:'700',color:'white'},recurrences:{flexDirection:'row',gap:6,flexWrap:'wrap',marginBottom:10},recurrencePill:{paddingHorizontal:10,paddingVertical:6,backgroundColor:'#EDF2EE',borderRadius:10},recurrenceActive:{backgroundColor:'#176B58'},recurrenceText:{fontSize:10,fontWeight:'700',color:ink,textTransform:'capitalize'},recurrenceTextActive:{color:'white'},subscriptionToggle:{flexDirection:'row',alignItems:'center',gap:8,marginBottom:7}});

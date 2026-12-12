@@ -1,3 +1,4 @@
+import { COLORS } from '../constants/colors';
 import React, { useEffect, useState } from "react";
 import {
   View,
@@ -5,6 +6,7 @@ import {
   StyleSheet,
   Pressable,
   ActivityIndicator,
+  Alert,
 } from "react-native";
 import { router } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -13,6 +15,7 @@ import { supabase } from "../services/supabase";
 export default function RewardScreen() {
   const [snapshot, setSnapshot] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [startingFresh, setStartingFresh] = useState(false);
 
   useEffect(() => {
     fetchSnapshot();
@@ -50,25 +53,30 @@ export default function RewardScreen() {
   };
 
   const startFresh = async () => {
+    if (startingFresh) return;
+    setStartingFresh(true);
     const {
       data: { user },
     } = await supabase.auth.getUser();
-  
-    if (!user) return;
-  
-    await supabase
+    if (!user) {
+      setStartingFresh(false);
+      router.replace('/login');
+      return;
+    }
+
+    const { error: profileError } = await supabase
       .from('profiles')
       .update({
         current_month_spent: 0,
         reward_pending: false,
       })
       .eq('id', user.id);
-  
-    await supabase
-      .from('allocations')
-      .delete()
-      .eq('user_id', user.id);
-  
+    if (profileError) {
+      setStartingFresh(false);
+      Alert.alert('Could not start a fresh month', 'Your month has not been reset yet. Try again.');
+      return;
+    }
+
     router.replace('/(tabs)');
   };
 
@@ -78,7 +86,7 @@ export default function RewardScreen() {
         <SafeAreaView style={styles.content}>
           <ActivityIndicator
             size="large"
-            color="#166534"
+            color={COLORS.primary}
           />
         </SafeAreaView>
       </View>
@@ -93,12 +101,12 @@ export default function RewardScreen() {
         </Text>
 
         <Text style={styles.subtitle}>
-          Here's how you did this month
+          Here’s how you did this month. Spending resets for the new month; your savings goals and their balances carry forward.
         </Text>
 
         {snapshot && (
           <View style={styles.statsContainer}>
-            
+
             <View style={styles.statCard}>
               <Text style={styles.statLabel}>
                 Monthly Income
@@ -119,7 +127,7 @@ export default function RewardScreen() {
 
             <View style={styles.statCard}>
               <Text style={styles.statLabel}>
-                Locked Amount
+                Toward Savings Goals
               </Text>
               <Text style={styles.statValue}>
                 ₹{Number(snapshot.locked).toLocaleString()}
@@ -139,11 +147,12 @@ export default function RewardScreen() {
         )}
 
         <Pressable
-          style={styles.button}
+          style={[styles.button, startingFresh && { opacity: 0.65 }]}
           onPress={startFresh}
+          disabled={startingFresh}
         >
           <Text style={styles.buttonText}>
-            Start Fresh
+            {startingFresh ? 'Starting fresh…' : 'Start Fresh'}
           </Text>
         </Pressable>
       </SafeAreaView>
@@ -153,7 +162,7 @@ export default function RewardScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F6F5F0",
   },
 
   content: {
@@ -166,14 +175,15 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: "700",
     textAlign: "center",
-    color: "#166534",
+    color: COLORS.primary,
   },
 
   subtitle: {
     marginTop: 10,
     textAlign: "center",
-    color: "#64748B",
-    fontSize: 16,
+    color: "#6C7975",
+    fontSize: 14,
+    lineHeight: 21,
   },
 
   statsContainer: {
@@ -186,23 +196,23 @@ const styles = StyleSheet.create({
     padding: 20,
     borderRadius: 18,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E2E7E3",
   },
 
   statLabel: {
-    color: "#64748B",
+    color: "#6C7975",
     fontSize: 14,
   },
 
   statValue: {
-    color: "#0F172A",
+    color: "#202C2A",
     fontSize: 24,
     fontWeight: "700",
     marginTop: 6,
   },
 
   savedValue: {
-    color: "#166534",
+    color: COLORS.primary,
     fontSize: 24,
     fontWeight: "700",
     marginTop: 6,
@@ -210,7 +220,7 @@ const styles = StyleSheet.create({
 
   button: {
     marginTop: 32,
-    backgroundColor: "#166534",
+    backgroundColor: COLORS.primary,
     padding: 18,
     borderRadius: 16,
   },

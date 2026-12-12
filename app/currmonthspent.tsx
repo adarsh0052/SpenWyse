@@ -1,3 +1,4 @@
+import { COLORS } from '../constants/colors';
 import React, { useState } from "react";
 import {
   View,
@@ -25,29 +26,29 @@ export default function SpentThisMonthScreen() {
   const utilization = spent / (data.income || 1);
   const isOverBudget = utilization > 1;
   const getActiveColor = () => {
-    if (utilization <= 0.4) return "#166534"; 
-    if (utilization <= 0.7) return "#CA8A04"; 
-    if (utilization <= 0.9) return "#EA580C"; 
-    return "#E11D48";                         
+    if (utilization <= 0.4) return COLORS.primary;
+    if (utilization <= 0.7) return "#D6A344";
+    if (utilization <= 0.9) return "#D58A54";
+    return "#C94F4F";
   };
   const activeColor = getActiveColor();
 
   const finance = calculateFinanceSnapshot({
     income: data.income || 0,
-    commitments: 0, 
+    commitments: 0,
     spent,
   });
 
   const dailySpendLimit = finance.dailySpendLimit;
-  
-  
+
+
   const handleContinue = async () => {
     if (isOverBudget || loading) return;
 
     try {
       setLoading(true);
       const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return; 
+      if (!user) return;
       const { error } = await supabase
         .from("profiles")
         .update({
@@ -58,7 +59,7 @@ export default function SpentThisMonthScreen() {
 
       if (error) {
         console.log("Profile Update Error:", error);
-        return; 
+        return;
       }
       updateData({ spentThisMonth: spent });
       router.replace("/transition");
@@ -80,7 +81,7 @@ export default function SpentThisMonthScreen() {
           <ScrollView
             contentContainerStyle={styles.scrollContent}
             showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled" 
+            keyboardShouldPersistTaps="handled"
           >
             <View style={styles.stepperContainer}>
               {[1, 2, 3, 4].map((step) => (
@@ -88,7 +89,7 @@ export default function SpentThisMonthScreen() {
                   key={step}
                   style={[
                     styles.stepLine,
-                    { backgroundColor: step <= 3 ? "#166534" : "#E2E8F0" },
+                    { backgroundColor: step <= 3 ? COLORS.primary : "#E2E7E3" },
                   ]}
                 />
               ))}
@@ -106,7 +107,7 @@ export default function SpentThisMonthScreen() {
             <View
               style={[
                 styles.summaryCard,
-                { borderColor: isOverBudget ? "#E11D48" : "#E2E8F0" },
+                { borderColor: isOverBudget ? "#C94F4F" : "#E2E7E3" },
               ]}
             >
               <View style={styles.summaryInfo}>
@@ -156,7 +157,7 @@ export default function SpentThisMonthScreen() {
             <View style={styles.inputCard}>
               <View style={styles.cardLeft}>
                 <View style={styles.iconCircleSmall}>
-                  <Ionicons name="card-outline" size={16} color="#166534" />
+                  <Ionicons name="card-outline" size={16} color={COLORS.primary} />
                 </View>
                 <View>
                   <Text style={styles.cardLabelSmall}>TOTAL SPENT</Text>
@@ -168,7 +169,7 @@ export default function SpentThisMonthScreen() {
                 <Text style={styles.currencySmall}>₹</Text>
                 <TextInput
                   placeholder="0"
-                  placeholderTextColor="#CBD5E1"
+                  placeholderTextColor="#E2E7E3"
                   keyboardType="numeric"
                   style={styles.mainInputSmall}
                   value={spentThisMonth}
@@ -176,7 +177,7 @@ export default function SpentThisMonthScreen() {
                 />
               </View>
             </View>
-            
+
             <View style={{ height: 120 }} />
           </ScrollView>
 
@@ -187,7 +188,7 @@ export default function SpentThisMonthScreen() {
                 pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
                 isOverBudget
                   ? styles.buttonDisabled
-                  : { backgroundColor: "#166534" },
+                  : { backgroundColor: COLORS.primary },
               ]}
               onPress={handleContinue}
               disabled={isOverBudget || loading}
@@ -213,7 +214,7 @@ export default function SpentThisMonthScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F6F5F0",
   },
   scrollContent: {
     paddingHorizontal: 20,
@@ -240,13 +241,13 @@ const styles = StyleSheet.create({
   heading: {
     fontSize: 26,
     fontWeight: "700",
-    color: "#0F172A",
+    color: "#202C2A",
     marginBottom: 6,
     letterSpacing: -0.5,
   },
   subHeading: {
     fontSize: 14,
-    color: "#64748B",
+    color: "#6C7975",
     lineHeight: 21,
   },
 
@@ -267,7 +268,7 @@ const styles = StyleSheet.create({
   summaryLabel: {
     fontSize: 10,
     fontWeight: "600",
-    color: "#94A3B8",
+    color: "#6C7975",
     letterSpacing: 0.8,
   },
   summaryAmount: {
@@ -294,7 +295,7 @@ const styles = StyleSheet.create({
   },
   barBackground: {
     height: 6,
-    backgroundColor: "#E2E8F0",
+    backgroundColor: "#E2E7E3",
     borderRadius: 99,
     overflow: "hidden",
     marginBottom: 6,
@@ -309,7 +310,7 @@ const styles = StyleSheet.create({
   },
   usageText: {
     fontSize: 12,
-    color: "#94A3B8",
+    color: "#6C7975",
   },
   usagePercent: {
     fontSize: 12,
@@ -321,7 +322,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E2E7E3",
     padding: 14,
     flexDirection: "row",
     alignItems: "center",
@@ -337,19 +338,19 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "#F0FDF4",
+    backgroundColor: "#F6F5F0",
     alignItems: "center",
     justifyContent: "center",
   },
   cardLabelSmall: {
     fontSize: 10,
     fontWeight: "600",
-    color: "#94A3B8",
+    color: "#6C7975",
     letterSpacing: 0.8,
   },
   cardSubtext: {
     fontSize: 12,
-    color: "#64748B",
+    color: "#6C7975",
     marginTop: 1,
   },
   inputWrapperSmall: {
@@ -360,26 +361,26 @@ const styles = StyleSheet.create({
   currencySmall: {
     fontSize: 18,
     fontWeight: "600",
-    color: "#0F172A",
+    color: "#202C2A",
   },
   mainInputSmall: {
     fontSize: 20,
     fontWeight: "700",
-    color: "#0F172A",
+    color: "#202C2A",
     minWidth: 80,
     textAlign: "right",
   },
 
   // Hint card
   hintCard: {
-    backgroundColor: "#EEF2FF",
+    backgroundColor: "#F6F5F0",
     borderRadius: 12,
     padding: 14,
     flexDirection: "row",
     gap: 10,
     alignItems: "flex-start",
     borderWidth: 1,
-    borderColor: "#E0E7FF",
+    borderColor: "#F6F5F0",
   },
   hintLeft: {
     marginTop: 1,
@@ -387,12 +388,12 @@ const styles = StyleSheet.create({
   hintTitle: {
     fontSize: 13,
     fontWeight: "600",
-    color: "#4338CA",
+    color: "#256D64",
     marginBottom: 3,
   },
   hintText: {
     fontSize: 12,
-    color: "#6366F1",
+    color: "#256D64",
     lineHeight: 18,
   },
 
@@ -401,9 +402,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingBottom: Platform.OS === "ios" ? 32 : 20,
     paddingTop: 12,
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F6F5F0",
     borderTopWidth: 1,
-    borderTopColor: "#E2E8F0",
+    borderTopColor: "#E2E7E3",
   },
   button: {
     flexDirection: "row",
@@ -414,7 +415,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   buttonDisabled: {
-    backgroundColor: "#F1F5F9",
+    backgroundColor: "#E2E7E3",
   },
   buttonText: {
     fontSize: 16,

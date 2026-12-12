@@ -1,15 +1,16 @@
+import { COLORS } from '../constants/colors';
 import React, { useState, useRef, useEffect } from 'react';
-import { 
-  StyleSheet, 
-  View, 
-  Text, 
-  FlatList, 
-  TouchableOpacity, 
-  Dimensions, 
-  Animated, 
-  ViewToken, 
-  Image, 
-  Platform 
+import {
+  StyleSheet,
+  View,
+  Text,
+  FlatList,
+  TouchableOpacity,
+  Dimensions,
+  Animated,
+  ViewToken,
+  Image,
+  Platform
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -57,7 +58,7 @@ export default function Onboarding() {
       router.replace('/');
     }
   }, [session]);
-  
+
   const viewableItemsChanged = useRef(({ viewableItems }: { viewableItems: ViewToken[] }) => {
     if (viewableItems.length > 0) {
       setCurrentIndex(viewableItems[0].index ?? 0);
@@ -69,19 +70,19 @@ export default function Onboarding() {
   return (
     <View style={styles.container}>
       <SafeAreaView style={{ flex: 1 }} edges={['top', 'bottom']}>
-        
+
         <FlatList
           data={SLIDES}
           renderItem={({ item }) => (
             <View style={styles.slide}>
               <View style={styles.illustrationContainer}>
-                <Image 
-                  source={item.image} 
-                  style={styles.image} 
+                <Image
+                  source={item.image}
+                  style={styles.image}
                   resizeMode="contain"
                 />
               </View>
-              
+
               <View style={styles.textContainer}>
                 <Text style={styles.heading}>{item.title}</Text>
                 <Text style={styles.subHeading}>{item.description}</Text>
@@ -109,7 +110,7 @@ export default function Onboarding() {
               outputRange: [8, 24, 8],
               extrapolate: 'clamp',
             });
-            
+
             const opacity = scrollX.interpolate({
               inputRange: [(i - 1) * width, i * width, (i + 1) * width],
               outputRange: [0.3, 1, 0.3],
@@ -117,17 +118,17 @@ export default function Onboarding() {
             });
 
             return (
-              <Animated.View 
-                style={[styles.dot, { width: dotWidth, opacity, backgroundColor: '#166534' }]} 
-                key={i} 
+              <Animated.View
+                style={[styles.dot, { width: dotWidth, opacity, backgroundColor: COLORS.primary }]}
+                key={i}
               />
             );
           })}
         </View>
 
         <View style={styles.footer}>
-          <TouchableOpacity 
-            style={styles.button} 
+          <TouchableOpacity
+            style={styles.button}
             onPress={() => router.push('/auth')}
           >
             <Text style={styles.buttonText}>Get Started</Text>
@@ -141,7 +142,7 @@ export default function Onboarding() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F8FAFC", 
+    backgroundColor: "#F6F5F0",
   },
   slide: {
     width,
@@ -163,7 +164,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   heading: {
-    color: "#0F172A", 
+    color: "#202C2A",
     fontSize: 34,
     fontFamily: 'Jakarta-ExtraBold',
     textAlign: 'center',
@@ -172,7 +173,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   subHeading: {
-    color: "#64748B", 
+    color: "#6C7975",
     fontSize: 16,
     fontFamily: 'Inter-Medium',
     textAlign: 'center',
@@ -196,11 +197,11 @@ const styles = StyleSheet.create({
     paddingBottom: 30,
   },
   button: {
-    backgroundColor: "#166534", 
+    backgroundColor: COLORS.primary,
     paddingVertical: 20,
     borderRadius: 18,
     marginBottom: 16,
-    shadowColor: "#166534",
+    shadowColor: COLORS.primary,
     shadowOpacity: 0.1,
     shadowRadius: 10,
     elevation: 2,
@@ -216,7 +217,7 @@ const styles = StyleSheet.create({
   },
   secondaryButtonText: {
     textAlign: "center",
-    color: "#64748B",
+    color: "#6C7975",
     fontFamily: 'Inter-Bold',
     fontSize: 15,
   },

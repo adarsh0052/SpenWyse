@@ -1,5 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
 import { router } from 'expo-router';
+import { Platform } from 'react-native';
 
 import { supabase } from './supabase';
 
@@ -25,22 +26,24 @@ export const ensureProfileExists = async () => {
     .from('profiles')
     .insert({
       id: user.id,
-  
+
       full_name:
         user.user_metadata?.full_name || '',
-  
+
+
+
       avatar_url:
         user.user_metadata?.avatar_url || '',
-  
+
       email:
         user.email || '',
-  
+
       last_processed_month:
         new Date().getMonth() + 1,
-  
+
       last_processed_year:
         new Date().getFullYear(),
-  
+
       reward_pending: false,
     });
 
@@ -80,7 +83,16 @@ const routeUser = async () => {
   }
 };
 
-export const signInWithGoogle = async () => {
+export const signInWithGoogle = async (): Promise<{ error?: string }> => {
+  if (Platform.OS === 'web') {
+    const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo },
+    });
+    return error ? { error: error.message } : {};
+  }
+
   const { data, error } =
     await supabase.auth.signInWithOAuth({
       provider: 'google',
@@ -94,8 +106,7 @@ export const signInWithGoogle = async () => {
 
   if (error || !data?.url) {
     console.log('OAuth Error:', error);
-
-    return;
+    return { error: error?.message || 'Google sign-in could not be started.' };
   }
 
   const result =
@@ -104,13 +115,20 @@ export const signInWithGoogle = async () => {
       'spenwyse://auth'
     );
 
-  if (result.type !== 'success') return;
+  if (result.type !== 'success') {
+    return result.type === 'cancel' ? {} : { error: 'Google sign-in did not complete. Please try again.' };
+  }
 
   const url = result.url;
+  const callback = new URL(url);
+  const query = new URLSearchParams(callback.search);
+  const fragment = new URLSearchParams(callback.hash.replace(/^#/, ''));
+  const getParam = (key: string) => query.get(key) || fragment.get(key);
+  const providerError = getParam('error_description') || getParam('error');
+  if (providerError) return { error: providerError };
 
   // PKCE FLOW
-  const code =
-    url.match(/code=([^&]+)/)?.[1];
+  const code = getParam('code');
 
   if (code) {
     const {
@@ -125,39 +143,31 @@ export const signInWithGoogle = async () => {
         'Exchange Error:',
         exchangeError
       );
-
-      return;
+      return { error: exchangeError.message };
     }
 
     const {
       data: { session },
     } = await supabase.auth.getSession();
 
-    console.log(
-      'Session after exchange:',
-      session ? 'EXISTS' : 'NULL'
-    );
+    if (!session) return { error: 'Google sign-in completed, but SpenWyse could not save the session. Please try again.' };
 
     await ensureProfileExists();
+    await routeUser();
 
-await routeUser();
-
-    return;
+    return {};
   }
 
   // TOKEN FALLBACK FLOW
-  const accessToken =
-    url.match(/access_token=([^&]+)/)?.[1];
-
-  const refreshToken =
-    url.match(/refresh_token=([^&]+)/)?.[1];
+  const accessToken = getParam('access_token');
+  const refreshToken = getParam('refresh_token');
 
   if (!accessToken || !refreshToken) {
     console.log(
       'No tokens or code found in redirect URL'
     );
 
-    return;
+    return { error: 'Google did not return a sign-in session.' };
   }
 
   const {
@@ -174,10 +184,10 @@ await routeUser();
       sessionError
     );
 
-    return;
+    return { error: sessionError.message };
   }
 
   await ensureProfileExists();
-
-await routeUser();
+  await routeUser();
+  return {};
 };

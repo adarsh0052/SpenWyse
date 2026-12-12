@@ -1,3 +1,4 @@
+import { COLORS } from '../constants/colors';
 import React, { useState } from "react";
 import {
   View,
@@ -47,7 +48,7 @@ export default function AuthScreen() {
         email,
         password,
         options: {
-          emailRedirectTo: 'spenwyse://auth',
+          emailRedirectTo: Platform.OS === 'web' ? window.location.origin : 'spenwyse://auth',
           data: {
             full_name: name,
           },
@@ -59,7 +60,7 @@ export default function AuthScreen() {
         setError(error.message);
         return;
       }
-      
+
       // If email confirmation is enabled, session will be null and the user needs to confirm
       if (data.user && !data.session) {
         Alert.alert(
@@ -78,7 +79,7 @@ export default function AuthScreen() {
   };
   return (
     <View style={styles.container}>
-      <StatusBar barStyle="light-content" backgroundColor="#166534" />
+      <StatusBar barStyle="light-content" backgroundColor={COLORS.primary} />
       <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
         <View style={styles.headerInner}>
           <View style={styles.headerSide} />
@@ -87,13 +88,13 @@ export default function AuthScreen() {
         </View>
       </View>
 
-    
+
       {error && (
         <View style={styles.errorContainer}>
-          <Ionicons name="alert-circle" size={20} color="#E11D48" />
+          <Ionicons name="alert-circle" size={20} color="#C94F4F" />
           <Text style={styles.errorText}>{error}</Text>
           <TouchableOpacity onPress={() => setError(null)}>
-            <Ionicons name="close-circle" size={20} color="#FECDD3" />
+            <Ionicons name="close-circle" size={20} color="#F6F5F0" />
           </TouchableOpacity>
         </View>
       )}
@@ -116,7 +117,7 @@ export default function AuthScreen() {
           <TextInput
             style={styles.input}
             placeholder="Enter your name"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#6C7975"
             value={name}
             onChangeText={setName}
           />
@@ -125,7 +126,7 @@ export default function AuthScreen() {
           <TextInput
             style={styles.input}
             placeholder="name@example.com"
-            placeholderTextColor="#94A3B8"
+            placeholderTextColor="#6C7975"
             keyboardType="email-address"
             autoCapitalize="none"
             value={email}
@@ -137,8 +138,8 @@ export default function AuthScreen() {
             <TextInput
               style={styles.passwordInput}
               placeholder="••••••••"
-              placeholderTextColor="#94A3B8"
-              secureTextEntry={!showPassword} 
+              placeholderTextColor="#6C7975"
+              secureTextEntry={!showPassword}
               value={password}
               onChangeText={setPassword}
             />
@@ -149,7 +150,7 @@ export default function AuthScreen() {
               <Ionicons
                 name={showPassword ? "eye-off-outline" : "eye-outline"}
                 size={22}
-                color="#94A3B8"
+                color="#6C7975"
               />
             </TouchableOpacity>
           </View>
@@ -174,11 +175,11 @@ export default function AuthScreen() {
             style={({ pressed }) => [
               styles.googleButton,
               pressed && {
-                backgroundColor: "#F8FAFC",
+                backgroundColor: "#F6F5F0",
                 transform: [{ scale: 0.98 }],
               },
             ]}
-            onPress={signInWithGoogle}
+            onPress={async () => { const result = await signInWithGoogle(); if (result.error) setError(result.error); }}
           >
             <View style={styles.googleContent}>
               <Image
@@ -207,40 +208,38 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: "#FFFFFF" },
 
   // Header Matching Global Design
-  header: { 
-    backgroundColor: '#166534', 
-    paddingBottom: 20, 
-    borderBottomLeftRadius: 24, 
-    borderBottomRightRadius: 24,
+  header: {
+    backgroundColor: COLORS.primary,
+    paddingBottom: 20,
     elevation: 8,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.1,
     shadowRadius: 8,
   },
-  headerInner: { 
-    flexDirection: 'row', 
-    alignItems: 'center', 
-    paddingHorizontal: 20 
+  headerInner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20
   },
-  headerSide: { 
-    width: 44, 
-    alignItems: 'flex-start' 
+  headerSide: {
+    width: 44,
+    alignItems: 'flex-start'
   },
-  headerTitle: { 
-    flex: 1, 
-    textAlign: 'center', 
-    fontSize: 22, 
-    fontWeight: '800', 
-    color: '#FFFFFF' 
+  headerTitle: {
+    flex: 1,
+    textAlign: 'center',
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#FFFFFF'
   },
-  headerIconBtn: { 
-    width: 40, 
-    height: 40, 
-    borderRadius: 20, 
-    backgroundColor: 'rgba(255,255,255,0.2)', 
-    justifyContent: 'center', 
-    alignItems: 'center' 
+  headerIconBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    justifyContent: 'center',
+    alignItems: 'center'
   },
 
   scrollContent: {
@@ -251,13 +250,13 @@ const styles = StyleSheet.create({
 
   introSection: { marginBottom: 36 },
   heading: {
-    color: "#0F172A",
+    color: "#202C2A",
     fontSize: 32,
     fontWeight: "800",
     letterSpacing: -1,
   },
   subHeading: {
-    color: "#64748B",
+    color: "#6C7975",
     fontSize: 16,
     fontWeight: "500",
     lineHeight: 24,
@@ -266,7 +265,7 @@ const styles = StyleSheet.create({
 
   formSection: { marginBottom: 20 },
   label: {
-    color: "#64748B",
+    color: "#6C7975",
     fontSize: 12,
     fontWeight: "700",
     letterSpacing: 1.2,
@@ -274,12 +273,12 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   input: {
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F6F5F0",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E2E7E3",
     borderRadius: 20,
     padding: 20,
-    color: "#0F172A",
+    color: "#202C2A",
     fontSize: 16,
     fontWeight: "500",
     marginBottom: 24,
@@ -287,23 +286,23 @@ const styles = StyleSheet.create({
   passwordWrapper: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#F6F5F0",
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E2E7E3",
     borderRadius: 20,
     marginBottom: 36,
   },
   passwordInput: {
     flex: 1,
     padding: 20,
-    color: "#0F172A",
+    color: "#202C2A",
     fontSize: 16,
     fontWeight: "500",
   },
   eyeIcon: { paddingHorizontal: 18 },
 
   signUpButton: {
-    backgroundColor: "#166534",
+    backgroundColor: COLORS.primary,
     paddingVertical: 20,
     borderRadius: 20,
     flexDirection: "row",
@@ -311,7 +310,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 12,
     elevation: 4,
-    shadowColor: '#166534',
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,
     shadowRadius: 8,
@@ -323,9 +322,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginVertical: 36,
   },
-  line: { flex: 1, height: 1, backgroundColor: "#E2E8F0" },
+  line: { flex: 1, height: 1, backgroundColor: "#E2E7E3" },
   orText: {
-    color: "#94A3B8",
+    color: "#6C7975",
     fontSize: 12,
     fontWeight: "700",
     marginHorizontal: 16,
@@ -338,9 +337,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: "#E2E8F0",
+    borderColor: "#E2E7E3",
     elevation: 2,
-    shadowColor: '#94A3B8',
+    shadowColor: '#6C7975',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.05,
     shadowRadius: 4,
@@ -357,7 +356,7 @@ const styles = StyleSheet.create({
     resizeMode: "contain",
   },
   googleButtonText: {
-    color: "#0F172A",
+    color: "#202C2A",
     fontWeight: "700",
     fontSize: 16,
   },
@@ -367,7 +366,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
     fontSize: 13,
     lineHeight: 20,
-    color: "#94A3B8",
+    color: "#6C7975",
     paddingHorizontal: 12,
   },
 
@@ -376,22 +375,22 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     marginTop: 24,
   },
-  footerText: { color: "#64748B", fontSize: 15, fontWeight: "500" },
-  loginLink: { color: "#166534", fontWeight: "700", fontSize: 15 },
+  footerText: { color: "#6C7975", fontSize: 15, fontWeight: "500" },
+  loginLink: { color: COLORS.primary, fontWeight: "700", fontSize: 15 },
 
   errorContainer: {
     marginHorizontal: 24,
     marginTop: 16,
-    backgroundColor: "#FFF1F2",
+    backgroundColor: "#F6F5F0",
     padding: 16,
     borderRadius: 16,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#FFE4E6",
+    borderColor: "#F6F5F0",
   },
   errorText: {
-    color: "#E11D48",
+    color: "#C94F4F",
     fontSize: 14,
     fontWeight: "700",
     flex: 1,

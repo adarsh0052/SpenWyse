@@ -1,4 +1,4 @@
-import { getRemainingDaysInMonth, calculateFinanceSnapshot } from './finance';
+import { getRemainingDaysInMonth, calculateFinanceSnapshot, normalizeMoney, sumMoney, sumTodayFlexibleSpend } from './finance';
 
 describe('Finance Engine Calculations', () => {
   beforeEach(() => {
@@ -49,6 +49,8 @@ describe('Finance Engine Calculations', () => {
         commitments: 10000,
         spent: 5000,
         flexiblePool: 15000, // 30000 - 10000 - 5000
+        availablePool: 15000,
+        overPlanAmount: 0,
         remainingDays: 17,
         dailySpendLimit: 882, // Math.floor(15000 / 17)
       });
@@ -91,6 +93,19 @@ describe('Finance Engine Calculations', () => {
       expect(snapshot.dailySpendLimit).toBe(15000); // Pool divided by 1 day
     });
 
+    test('divides the flexible pool by the remaining days without adding today\'s spend back', () => {
+      jest.setSystemTime(new Date('2026-07-27T12:00:00Z')); // 5 days remaining
+      const snapshot = calculateFinanceSnapshot({
+        income: 360,
+        commitments: 0,
+        spent: 0,
+      });
+
+      expect(snapshot.flexiblePool).toBe(360);
+      expect(snapshot.remainingDays).toBe(5);
+      expect(snapshot.dailySpendLimit).toBe(72);
+    });
+
     test('should recalculate correctly when commitments change mid-cycle', () => {
       jest.setSystemTime(new Date('2026-07-15T12:00:00Z')); // 17 days remaining
       // User starts with income = 30000, spent = 5000, commitments = 5000
@@ -109,6 +124,24 @@ describe('Finance Engine Calculations', () => {
       });
       expect(snapshot.flexiblePool).toBe(10000);
       expect(snapshot.dailySpendLimit).toBe(588); // 10000 / 17 = 588
+    });
+
+  });
+
+  describe('money normalization', () => {
+    test('treats database numeric strings as numbers when summing', () => {
+      expect(normalizeMoney('12,500.50')).toBe(12500.5);
+      expect(sumMoney(['5000', 2500, null, 'invalid'])).toBe(7500);
+    });
+  });
+
+  describe('today flexible spend', () => {
+    test('counts all of today\'s expenses including recurring ones', () => {
+      expect(sumTodayFlexibleSpend([
+        { amount: 90, expense_date: '2026-07-15', is_recurring: false },
+        { amount: 50, expense_date: '2026-07-15', is_recurring: true },
+        { amount: 25, expense_date: '2026-07-14', is_recurring: false },
+      ], new Date(2026, 6, 15, 12))).toBe(140);
     });
   });
 });

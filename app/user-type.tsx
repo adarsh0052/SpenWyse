@@ -1,3 +1,4 @@
+import { COLORS } from '../constants/colors';
 import React, { useState } from "react";
 import { Pressable, StyleSheet, Text, View, Platform } from "react-native";
 import { router } from "expo-router";
@@ -9,9 +10,9 @@ import { supabase } from "../services/supabase";
 
 export default function UserTypeScreen() {
   const [selectedType, setSelectedType] = useState<"student" | "employee" | null>(null);
-  
+
   const [loading, setLoading] = useState(false);
-  
+
   const { updateData } = useOnboarding();
 
   const handleSelect = (choice: 'student' | 'employee') => {
@@ -21,7 +22,7 @@ export default function UserTypeScreen() {
 
   const handleContinue = async () => {
     if (!selectedType) return;
-    
+
     try {
       setLoading(true);
 
@@ -61,16 +62,16 @@ export default function UserTypeScreen() {
   return (
     <View style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'bottom']}>
-        
+
         <View style={styles.topSection}>
           <View style={styles.stepperContainer}>
             {[1, 2, 3, 4].map((step) => (
-              <View 
-                key={step} 
+              <View
+                key={step}
                 style={[
-                  styles.stepLine, 
-                  { backgroundColor: step === 1 ? '#166534' : '#E2E8F0' }
-                ]} 
+                  styles.stepLine,
+                  { backgroundColor: step === 1 ? COLORS.primary : '#E2E7E3' }
+                ]}
               />
             ))}
           </View>
@@ -82,10 +83,10 @@ export default function UserTypeScreen() {
         </View>
 
         <View style={styles.midSection}>
-          
+
           <Pressable
             style={({ pressed }) => [
-              styles.card, 
+              styles.card,
               selectedType === "student" && styles.selectedCard,
               pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }
             ]}
@@ -93,16 +94,16 @@ export default function UserTypeScreen() {
           >
             <View style={styles.cardHeader}>
               <View style={[styles.iconBox, selectedType === "student" && styles.selectedIconBox]}>
-                <Ionicons 
-                  name="school-outline" 
-                  size={22} 
-                  color={selectedType === "student" ? "#FFFFFF" : "#166534"} 
+                <Ionicons
+                  name="school-outline"
+                  size={22}
+                  color={selectedType === "student" ? "#FFFFFF" : COLORS.primary}
                 />
               </View>
-              <Ionicons 
-                name={selectedType === "student" ? "checkmark-circle" : "ellipse-outline"} 
-                size={24} 
-                color={selectedType === "student" ? "#166534" : "#E2E8F0"} 
+              <Ionicons
+                name={selectedType === "student" ? "checkmark-circle" : "ellipse-outline"}
+                size={24}
+                color={selectedType === "student" ? COLORS.primary : "#E2E7E3"}
               />
             </View>
             <Text style={styles.cardTitle}>Student</Text>
@@ -111,7 +112,7 @@ export default function UserTypeScreen() {
 
           <Pressable
             style={({ pressed }) => [
-              styles.card, 
+              styles.card,
               selectedType === "employee" && styles.selectedCard,
               pressed && { opacity: 0.9, transform: [{ scale: 0.99 }] }
             ]}
@@ -119,16 +120,16 @@ export default function UserTypeScreen() {
           >
             <View style={styles.cardHeader}>
               <View style={[styles.iconBox, selectedType === "employee" && styles.selectedIconBox]}>
-                <Ionicons 
-                  name="briefcase-outline" 
-                  size={22} 
-                  color={selectedType === "employee" ? "#FFFFFF" : "#166534"} 
+                <Ionicons
+                  name="briefcase-outline"
+                  size={22}
+                  color={selectedType === "employee" ? "#FFFFFF" : COLORS.primary}
                 />
               </View>
-              <Ionicons 
-                name={selectedType === "employee" ? "checkmark-circle" : "ellipse-outline"} 
-                size={24} 
-                color={selectedType === "employee" ? "#166534" : "#E2E8F0"} 
+              <Ionicons
+                name={selectedType === "employee" ? "checkmark-circle" : "ellipse-outline"}
+                size={24}
+                color={selectedType === "employee" ? COLORS.primary : "#E2E7E3"}
               />
             </View>
             <Text style={styles.cardTitle}>Salaried Employee</Text>
@@ -137,12 +138,12 @@ export default function UserTypeScreen() {
         </View>
 
         <View style={styles.bottomSection}>
-          <Pressable 
+          <Pressable
             style={({ pressed }) => [
-              styles.button, 
+              styles.button,
               pressed && { opacity: 0.9, transform: [{ scale: 0.98 }] },
               !selectedType && styles.buttonDisabled
-            ]} 
+            ]}
             onPress={handleContinue}
             disabled={!selectedType || loading}
           >
@@ -158,7 +159,7 @@ export default function UserTypeScreen() {
   );
 }
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F8FAFC" },
+  container: { flex: 1, backgroundColor: "#F6F5F0" },
   safeArea: { flex: 1, paddingHorizontal: 30 },
 
   topSection: { flex: 1, justifyContent: 'center' },
@@ -167,20 +168,20 @@ const styles = StyleSheet.create({
 
   stepperContainer: { flexDirection: 'row', marginBottom: 25, gap: 6 },
   stepLine: { flex: 1, height: 2.5, borderRadius: 2 },
-  
+
   headerSection: { marginBottom: 10 },
-  heading: { 
-    color: "#0F172A", 
-    fontSize: 42, 
-    fontFamily: 'Jakarta-ExtraBold', 
-    letterSpacing: -1.8 
+  heading: {
+    color: "#202C2A",
+    fontSize: 42,
+    fontFamily: 'Jakarta-ExtraBold',
+    letterSpacing: -1.8
   },
-  subHeading: { 
-    color: "#64748B", 
-    fontSize: 17, 
-    fontFamily: 'Inter-Medium', 
-    lineHeight: 24, 
-    marginTop: 10 
+  subHeading: {
+    color: "#6C7975",
+    fontSize: 17,
+    fontFamily: 'Inter-Medium',
+    lineHeight: 24,
+    marginTop: 10
   },
 
   card: {
@@ -189,50 +190,50 @@ const styles = StyleSheet.create({
     borderRadius: 26,
     marginBottom: 16,
     borderWidth: 1.5,
-    borderColor: "#E2E8F0",
+    borderColor: "#E2E7E3",
     shadowColor: "#000", shadowOpacity: 0.02, shadowRadius: 10, elevation: 2,
   },
-  selectedCard: { borderColor: "#166534", backgroundColor: "#FFFFFF" },
-  
+  selectedCard: { borderColor: COLORS.primary, backgroundColor: "#FFFFFF" },
+
   cardHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 16 },
-  iconBox: { 
-    width: 48, 
-    height: 48, 
-    backgroundColor: "#F0FDF4", 
-    borderRadius: 16, 
-    justifyContent: "center", 
-    alignItems: "center" 
+  iconBox: {
+    width: 48,
+    height: 48,
+    backgroundColor: "#F6F5F0",
+    borderRadius: 16,
+    justifyContent: "center",
+    alignItems: "center"
   },
-  selectedIconBox: { backgroundColor: "#166534" },
-  
-  cardTitle: { 
-    color: "#0F172A", 
-    fontSize: 22, 
-    fontFamily: 'Jakarta-Bold', 
-    letterSpacing: -0.5 
+  selectedIconBox: { backgroundColor: COLORS.primary },
+
+  cardTitle: {
+    color: "#202C2A",
+    fontSize: 22,
+    fontFamily: 'Jakarta-Bold',
+    letterSpacing: -0.5
   },
-  cardText: { 
-    color: "#64748B", 
-    fontFamily: 'Inter-Regular', 
-    marginTop: 8, 
-    lineHeight: 20, 
-    fontSize: 14 
+  cardText: {
+    color: "#6C7975",
+    fontFamily: 'Inter-Regular',
+    marginTop: 8,
+    lineHeight: 20,
+    fontSize: 14
   },
 
-  button: { 
-    backgroundColor: "#166534", 
-    paddingVertical: 22, 
-    borderRadius: 20, 
-    flexDirection: 'row', 
-    justifyContent: 'center', 
-    alignItems: 'center', 
-    gap: 12 
+  button: {
+    backgroundColor: COLORS.primary,
+    paddingVertical: 22,
+    borderRadius: 20,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 12
   },
-  buttonDisabled: { backgroundColor: "#94A3B8", opacity: 0.5 },
-  buttonText: { 
-    color: "#FFFFFF", 
-    fontFamily: 'Jakarta-Bold', 
-    fontSize: 18, 
-    letterSpacing: 0.5 
+  buttonDisabled: { backgroundColor: "#6C7975", opacity: 0.5 },
+  buttonText: {
+    color: "#FFFFFF",
+    fontFamily: 'Jakarta-Bold',
+    fontSize: 18,
+    letterSpacing: 0.5
   },
 });

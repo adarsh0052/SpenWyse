@@ -39,24 +39,22 @@ export const checkAndProcessMonthEnd =
       console.log(
         'MONTH CHANGE DETECTED'
       );
-      
-      await createMonthlySnapshot(
+
+      const snapshotCreated = await createMonthlySnapshot(
         user.id,
         profile
       );
-      await supabase
-  .from('profiles')
-  .update({
-    last_processed_month:
-      currentMonth,
+      if (!snapshotCreated) return;
 
-    last_processed_year:
-      currentYear,
-
-    reward_pending:
-      true,
-  })
-  .eq('id', user.id);
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({
+          last_processed_month: currentMonth,
+          last_processed_year: currentYear,
+          reward_pending: true,
+        })
+        .eq('id', user.id);
+      if (updateError) console.log('MONTH PROCESSING PROFILE UPDATE ERROR', updateError);
 
     } catch (err) {
       console.log(err);
@@ -67,35 +65,78 @@ export const checkAndProcessMonthEnd =
   async (
     userId: string,
     profile: any
-  ) => {
-    const now = new Date();
-
+  ): Promise<boolean> => {
     const snapshotMonth =
       profile.last_processed_month;
 
     const snapshotYear =
       profile.last_processed_year;
 
-    // Optimized: Query only the target month's expenses instead of fetching all historical data
-    const startDate = new Date(snapshotYear, snapshotMonth - 1, 1).toISOString();
-    const endDate = new Date(snapshotYear, snapshotMonth, 0, 23, 59, 59, 999).toISOString();
+    const { data: existingSnapshot, error: existingSnapshotError } = await supabase
+      .from('monthly_snapshots')
+      .select('year')
+      .eq('user_id', userId)
+      .eq('month', snapshotMonth)
+      .eq('year', snapshotYear)
+      .limit(1)
+      .maybeSingle();
+    if (existingSnapshotError) {
+      console.log('SNAPSHOT CHECK ERROR', existingSnapshotError);
+      return false;
+    }
+    if (existingSnapshot) return true;
+
+    // Query only the completed month's expense records.
+    const startDate = `${snapshotYear}-${String(snapshotMonth).padStart(2, '0')}-01`;
+    const nextMonth = snapshotMonth === 12 ? 1 : snapshotMonth + 1;
+    const nextYear = snapshotMonth === 12 ? snapshotYear + 1 : snapshotYear;
+    const endDate = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
 
     const {
       data: expenses,
+      error: expenseError,
     } = await supabase
       .from('expenses')
       .select('*')
       .eq('user_id', userId)
-      .gte('created_at', startDate)
-      .lte('created_at', endDate);
+      .gte('expense_day', startDate)
+      .lt('expense_day', endDate);
+
+    if (expenseError) {
+      console.log('SNAPSHOT EXPENSE QUERY ERROR', expenseError);
+      return false;
+    }
 
     // allocations
     const {
       data: allocations,
+      error: allocationError,
     } = await supabase
       .from('allocations')
       .select('*')
       .eq('user_id', userId);
+
+    if (allocationError) {
+      console.log('SNAPSHOT ALLOCATION QUERY ERROR', allocationError);
+      return false;
+    }
+
+    const monthStart = `${snapshotYear}-${String(snapshotMonth).padStart(2, '0')}-01`;
+    const { data: budgetDays } = await supabase
+      .from('daily_budget_days')
+      .select('day_date, status')
+      .eq('user_id', userId)
+      .eq('month_start', monthStart)
+      .order('day_date');
+    const accountStart = profile.created_at
+      ? new Date(profile.created_at).toLocaleDateString('en-CA', { timeZone: profile.checkin_timezone || 'Asia/Kolkata' })
+      : monthStart;
+    let streak = 0;
+    for (const day of budgetDays || []) {
+      if (day.day_date < accountStart) continue;
+      if (day.status === 'on_track' || day.status === 'no_spend') streak += 1;
+      else streak = 0;
+    }
 
     const locked =
       (allocations || [])
@@ -244,7 +285,7 @@ export const checkAndProcessMonthEnd =
           others_spent:
             othersSpent,
 
-          streak: 0,
+          streak,
         });
 
     if (error) {
@@ -252,9 +293,11 @@ export const checkAndProcessMonthEnd =
         'SNAPSHOT ERROR',
         error
       );
+      return false;
     } else {
       console.log(
         'SNAPSHOT CREATED'
       );
+      return true;
     }
   };

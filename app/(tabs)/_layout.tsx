@@ -1,3 +1,4 @@
+import { COLORS } from '../../constants/colors';
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,15 +9,17 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarShowLabel: false,
-        tabBarActiveTintColor: '#166534',
-        tabBarInactiveTintColor: '#94A3B8',
+        tabBarShowLabel: true,
+        tabBarActiveTintColor: COLORS.primary,
+        tabBarInactiveTintColor: COLORS.muted,
         tabBarStyle: styles.tabBar,
       }}
     >
       <Tabs.Screen
         name="index"
         options={{
+          tabBarLabel: 'Home',
+          tabBarAccessibilityLabel: 'Home',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "home" : "home-outline"} size={24} color={color} />
           ),
@@ -26,6 +29,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="analytics"
         options={{
+          tabBarLabel: 'Insights',
+          tabBarAccessibilityLabel: 'Insights',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "stats-chart" : "stats-chart-outline"} size={24} color={color} />
           ),
@@ -35,6 +40,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="add"
         options={{
+          tabBarLabel: 'Add',
+          tabBarAccessibilityLabel: 'Add expense',
           tabBarIcon: () => (
             <View style={styles.fabWrapper}>
               <View style={styles.fab}>
@@ -48,8 +55,10 @@ export default function TabLayout() {
       <Tabs.Screen
         name="allocations"
         options={{
+          tabBarAccessibilityLabel: 'Goals',
+          tabBarLabel: 'Goals',
           tabBarIcon: ({ color, focused }) => (
-            <Ionicons name={focused ? "layers" : "layers-outline"} size={24} color={color} />
+            <Ionicons name={focused ? "flag" : "flag-outline"} size={24} color={color} />
           ),
         }}
       />
@@ -57,6 +66,8 @@ export default function TabLayout() {
       <Tabs.Screen
         name="profile"
         options={{
+          tabBarLabel: 'Profile',
+          tabBarAccessibilityLabel: 'Profile',
           tabBarIcon: ({ color, focused }) => (
             <Ionicons name={focused ? "person" : "person-outline"} size={24} color={color} />
           ),
@@ -69,37 +80,39 @@ const styles = StyleSheet.create({
   tabBar: {
     backgroundColor: '#FFFFFF',
     borderTopWidth: 1,
-    borderTopColor: '#F1F5F9',
-    height: Platform.OS === 'ios' ? 88 : 70, 
-    paddingBottom: Platform.OS === 'ios' ? 25 : 10,
-    paddingTop: 10,
-    position: 'absolute', 
+    borderTopColor: '#E2E7E3',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    height: Platform.OS === 'ios' ? 88 : 76,
+    paddingBottom: Platform.OS === 'ios' ? 25 : 8,
+    paddingTop: 7,
+    position: 'absolute',
     left: 0,
     right: 0,
     elevation: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: -4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 10,
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
   },
   fabWrapper: {
-    top: -15, 
+    top: -15,
     justifyContent: 'center',
     alignItems: 'center',
   },
   fab: {
     width: 60,
     height: 60,
-    borderRadius: 30, 
-    backgroundColor: '#166534',
+    borderRadius: 30,
+    backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#166534',
+    shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 6 },
     shadowOpacity: 0.4,
     shadowRadius: 12,
-    elevation: 8, 
+    elevation: 8,
     borderWidth: 4,
-    borderColor: '#FFFFFF', 
+    borderColor: '#FFFFFF',
   },
 });
