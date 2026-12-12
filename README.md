@@ -1,31 +1,27 @@
-# SpendWise
+# SpenWyse
 
-SpendWise is an India-first personal cash-flow and financial decision app for students, early-career professionals, salaried people, and freelancers.
-
-**Know what you can spend today. Understand what it means for tomorrow.**
-
-The first release covers the ten connected product areas: transaction entry and import review; daily Safe-to-Spend and check-ins; budgets, goals, and salary-day plans; cash-flow forecasts; purchase and savings simulations; group expense splits and settlements; the financial copilot and recaps; net-worth tracking; Android UPI notification intake; and mobile/web clients. Friend-connected shared savings circles let a group set a target while each person reserves contributions in their own budget.
+SpenWyse is a personal finance application for recording income and expenses, planning a monthly budget, tracking savings goals and commitments, and reviewing cash flow. It provides an Expo mobile app and a separate desktop-oriented web interface backed by the same Supabase project.
 
 ## Applications
 
-- **Mobile:** React Native + Expo Router for Android and iOS.
-- **Web:** Expo Web using the same responsive React Native screens and Supabase backend.
-- **Android home-screen widget:** Native App Widget showing today's daily allowance, amount spent, and remaining amount. The app refreshes it from the same budget overview used by the dashboard. A rebuilt Android app is required; Expo Go cannot load the native widget module.
+- **Mobile app:** React Native and Expo Router for Android and iOS.
+- **Web app:** Expo Web with a desktop navigation layout and dedicated web pages under `app/web`.
+- **Android integrations:** A home-screen widget displays the daily allocation, spending, and remaining amount. An optional notification listener can collect supported payment notifications for review. These native features require an Android build and are not available in Expo Go.
 
-## Financial data and backend
+## Features
 
-Supabase Auth and PostgreSQL are the identity and financial data services. PostgreSQL remains the source of truth. User-owned rows use row-level security. Money is stored as `numeric`, and budget calculations use the existing server-side daily budget ledger.
+- Record income, expenses, categories, recurring items, and upcoming commitments.
+- Calculate a flexible monthly pool and daily spending plan from income, allocations, recorded spending, and check-ins.
+- Review imported statement transactions and recognized receipts before adding them to the expense ledger.
+- Set personal savings goals, category budgets, and salary allocation plans.
+- View cash-flow forecasts and test hypothetical purchases without changing the real budget.
+- Find friends by email, create shared expense splits, and participate in collaborative challenges.
+- Create shared savings circles where each member tracks their own confirmed contribution. The app records progress; it does not transfer or hold money.
+- Ask budget questions using a local Ollama model. Financial totals and budget rules are calculated by the application and database; the model explains verified results.
 
-Apply `supabase/migrations` in timestamp order in the Supabase SQL Editor. Existing profile, expense, allocation, and budget history is retained. The migrations add reviewed transaction imports, commitments and budget reservations, category budgets, scenarios, income, forecasts, insights, challenges, friend links, split groups and settlements, shared savings circles, net-worth records, and private document storage. Row-level security keeps user-owned records isolated. Shared goal contributions reserve each member's flexible budget independently; SpendWise does not transfer or custody group money. Never add a service-role key to a client app.
+## Technical overview
 
-### Forecast and accounting boundaries
+The mobile and web clients use Expo, React Native, and TypeScript. Supabase Auth manages user sessions, and Supabase PostgreSQL stores profiles, transactions, budgets, goals, and group activity. PostgreSQL functions perform operations that need coordinated updates. Row-level security restricts access to user-owned data and to records shared through accepted invitations or group membership.
 
-- Confirmed commitments are separate from recorded transactions.
-- Money owed to the user is not counted as spendable bank balance.
-- Forecast figures are estimates based on available profile, allocation, commitment, and expense data; the interface labels them as estimates.
-- Purchase simulations never write to `expenses` or change budget balances.
-- Statement imports and receipt recognition create review candidates; approval is required before a candidate enters the ledger. PDF extraction uses a Supabase Edge Function. Receipt OCR runs on-device with Android ML Kit or in the web browser with Tesseract.
-- Android UPI notification capture is opt-in through Android's notification access settings. Matching notices remain on-device until imported; SpendWise does not request SMS access.
-- Shared-expense receivables do not count as available money. A settlement creates an income record only when the payment is marked received.
-- Forecast and insight results are estimates based on manually entered balances and transaction history. They include confidence and input counts.
+Budget and forecast values are estimates based on the information entered or reviewed in the app. The application does not connect to bank accounts. Android notification capture is opt-in and does not read the device SMS inbox. Imported transactions require user review before they enter the ledger. Purchase simulations do not create real expenses. Shared savings contributions are tracked as reservations in each member's own budget; payments take place outside the app.
 
