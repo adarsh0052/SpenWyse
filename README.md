@@ -29,18 +29,3 @@ Apply `supabase/migrations` in timestamp order in the Supabase SQL Editor. Exist
 - Shared-expense receivables do not count as available money. A settlement creates an income record only when the payment is marked received.
 - Forecast and insight results are estimates based on manually entered balances and transaction history. They include confidence and input counts.
 
-## Local setup
-
-Install dependencies with `npm install`, configure `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` in `.env`, apply database migrations, and run `npm start`. Use `npm run web` for the web client.
-
-Deploy the Edge Functions with `supabase functions deploy parse-statement`. The Money Assistant and Purchase Simulator use the local Ollama model `qwen3:1.7b`; they do not call Groq or return scripted chatbot answers when Ollama is unavailable. Financial totals and budget checks are still calculated by SpendWise code before the model explains them.
-
-Ollama and `qwen3:1.7b` are already installed on the development PC. Start Ollama from PowerShell with:
-
-```powershell
-$env:OLLAMA_HOST = "0.0.0.0:11434"
-$env:OLLAMA_ORIGINS = "*"
-ollama serve
-```
-
-Web development defaults to `http://localhost:11434`. The Expo Go app discovers the development PC address from Expo. The EAS preview profile currently points at this PC's Wi-Fi address (`172.18.2.187`); update `EXPO_PUBLIC_OLLAMA_URL` in `eas.json` if the PC's address changes. Keep the phone and PC on the same trusted Wi-Fi network. The phone preview needs to be rebuilt after changing the endpoint or Android network setting.
