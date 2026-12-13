@@ -154,7 +154,7 @@ export async function scheduleSharedGoalContributionReminder(planId: string, goa
     await Notifications.scheduleNotificationAsync({
       content: {
         title: `Contribution due · ${title}`,
-        body: `Review your planned ₹${Math.round(amount).toLocaleString('en-IN')} contribution in SpendWise. Nothing is reserved until you confirm.`,
+        body: `Review your planned ₹${Math.round(amount).toLocaleString('en-IN')} contribution in SpenWyse. Nothing is reserved until you confirm.`,
         sound: true,
         data: { kind: 'shared-goal-contribution', sharedGoalId: goalId, planId, path: '/shared-goals' },
       },

@@ -8,7 +8,7 @@ const groups = [
   { title: 'Track money', items: [
     ['cash-outline', 'Record income', 'Log salary and other money received', '/income-entry'],
     ['people-outline', 'Split expenses', 'Track shared costs and settlements', '/splits'],
-    ['person-add-outline', 'Friends', 'Add SpendWise friends for bills and challenges', '/friends'],
+    ['person-add-outline', 'Friends', 'Add SpenWyse friends for bills and challenges', '/friends'],
   ] },
   { title: 'Plan ahead', items: [
     ['flag-outline', 'Savings goals', 'Build toward a target over time', '/goals'],

@@ -36,9 +36,9 @@ export default function FriendsScreen() {
     catch (e: any) { setError(e?.message || 'Could not update friend request.'); }
     finally { setBusy(''); }
   };
-  return <FinancePage title="Friends" subtitle="Add SpendWise members by email. Only accepted friends can join your shared bills and challenges." onRefresh={load}>
+  return <FinancePage title="Friends" subtitle="Add SpenWyse members by email. Only accepted friends can join your shared bills and challenges." onRefresh={load}>
     <ErrorText>{error}</ErrorText>
-    <Card><Text style={s.heading}>Add a friend</Text><Copy>Enter the email address on their SpendWise account. They must accept before you can share expenses or challenges.</Copy>
+    <Card><Text style={s.heading}>Add a friend</Text><Copy>Enter the email address on their SpenWyse account. They must accept before you can share expenses or challenges.</Copy>
       <View style={s.lookup}><TextInput value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" placeholder="name@example.com" style={s.input}/><Button title={busy === 'send' ? 'Sending…' : 'Send request'} loading={busy === 'send'} onPress={() => void send()}/></View>
     </Card>
     <Text style={s.section}>Friend requests</Text>

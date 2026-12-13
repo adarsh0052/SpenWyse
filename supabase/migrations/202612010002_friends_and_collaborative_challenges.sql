@@ -22,7 +22,7 @@ declare v_user uuid:=auth.uid();v_friend uuid;v_id uuid;
 begin
   if v_user is null then raise exception 'Authentication required';end if;
   select id into v_friend from public.profiles where lower(email)=lower(trim(coalesce(p_email,''))) and id<>v_user limit 1;
-  if v_friend is null then raise exception 'No SpendWise account matches that email';end if;
+  if v_friend is null then raise exception 'No SpenWyse account matches that email';end if;
   if exists(select 1 from public.friend_requests where status='accepted' and least(requester_id,recipient_id)=least(v_user,v_friend) and greatest(requester_id,recipient_id)=greatest(v_user,v_friend)) then raise exception 'You are already friends';end if;
   if exists(select 1 from public.friend_requests where status='pending' and requester_id=v_friend and recipient_id=v_user) then raise exception 'This person already sent you a request';end if;
   insert into public.friend_requests(requester_id,recipient_id,status) values(v_user,v_friend,'pending')
@@ -103,14 +103,14 @@ begin
   if p_type<>'under_budget' and coalesce(p_target,0)<=0 then raise exception 'Enter a positive target';end if;
   if coalesce(cardinality(p_friend_ids),0)>20 then raise exception 'Choose up to 20 friends';end if;
   if exists(select 1 from unnest(coalesce(p_friend_ids,'{}'::uuid[])) x where x=v_user or not exists(
-    select 1 from public.friend_requests f where f.status='accepted' and least(f.requester_id,f.recipient_id)=least(v_user,x) and greatest(f.requester_id,f.recipient_id)=greatest(v_user,x))) then raise exception 'Challenges can only include people on your SpendWise friends list';end if;
+    select 1 from public.friend_requests f where f.status='accepted' and least(f.requester_id,f.recipient_id)=least(v_user,x) and greatest(f.requester_id,f.recipient_id)=greatest(v_user,x))) then raise exception 'Challenges can only include people on your SpenWyse friends list';end if;
   insert into public.money_challenges(user_id,title,challenge_type,category,target_amount,starts_on,ends_on)
   values(v_user,v_title,p_type,case when p_type='category_cap' then nullif(trim(p_category),'') else null end,coalesce(p_target,0),p_starts,p_ends) returning id into v_id;
   select coalesce(nullif(trim(full_name),''),split_part(email,'@',1)) into v_name from public.profiles where id=v_user;
   insert into public.challenge_members(challenge_id,user_id,display_name,role) values(v_id,v_user,coalesce(v_name,'You'),'owner');
   foreach v_friend in array coalesce(p_friend_ids,'{}'::uuid[]) loop
     select coalesce(nullif(trim(full_name),''),split_part(email,'@',1)) into v_name from public.profiles where id=v_friend;
-    insert into public.challenge_members(challenge_id,user_id,display_name,role) values(v_id,v_friend,coalesce(v_name,'SpendWise friend'),'member');
+    insert into public.challenge_members(challenge_id,user_id,display_name,role) values(v_id,v_friend,coalesce(v_name,'SpenWyse friend'),'member');
   end loop;
   return v_id;
 end $$;
@@ -158,13 +158,13 @@ begin
   if coalesce(jsonb_typeof(p_participants),'')<>'array' or jsonb_array_length(p_participants)<1 or jsonb_array_length(p_participants)>20 then raise exception 'Choose at least one friend';end if;
   if exists(select 1 from jsonb_array_elements(p_participants) x where coalesce(x->>'direction','owed_to_me')<>'owed_to_me' or coalesce((x->>'amount')::numeric,0)<=0 or nullif(x->>'user_id','') is null) then raise exception 'Every split member must be a friend with a positive share';end if;
   if (select count(distinct (x->>'user_id')::uuid) from jsonb_array_elements(p_participants) x)<>jsonb_array_length(p_participants) then raise exception 'A friend can only be added once';end if;
-  if exists(select 1 from jsonb_array_elements(p_participants) x where (x->>'user_id')::uuid=v_user or not exists(select 1 from public.friend_requests f where f.status='accepted' and least(f.requester_id,f.recipient_id)=least(v_user,(x->>'user_id')::uuid) and greatest(f.requester_id,f.recipient_id)=greatest(v_user,(x->>'user_id')::uuid))) then raise exception 'Splits can only be sent to people on your SpendWise friends list';end if;
+  if exists(select 1 from jsonb_array_elements(p_participants) x where (x->>'user_id')::uuid=v_user or not exists(select 1 from public.friend_requests f where f.status='accepted' and least(f.requester_id,f.recipient_id)=least(v_user,(x->>'user_id')::uuid) and greatest(f.requester_id,f.recipient_id)=greatest(v_user,(x->>'user_id')::uuid))) then raise exception 'Splits can only be sent to people on your SpenWyse friends list';end if;
   if nullif(trim(p_group_name),'') is not null then insert into public.expense_groups(user_id,name) values(v_user,trim(p_group_name)) returning id into v_group;end if;
-  select coalesce(nullif(trim(full_name),''),'A SpendWise user') into v_payer_name from public.profiles where id=v_user;
+  select coalesce(nullif(trim(full_name),''),'A SpenWyse user') into v_payer_name from public.profiles where id=v_user;
   insert into public.split_expenses(user_id,group_id,title,total_amount,paid_by,category,occurred_on) values(v_user,v_group,coalesce(nullif(trim(p_title),''),'Shared expense'),p_total,v_payer_name,coalesce(nullif(trim(p_category),''),'Others'),coalesce(p_occurred_on,current_date)) returning id into v_split;
   for v_row in select * from jsonb_array_elements(p_participants) loop
     v_friend:=(v_row->>'user_id')::uuid;v_sum:=v_sum+(v_row->>'amount')::numeric;
-    insert into public.split_participants(user_id,split_expense_id,participant_name,amount_owed,direction,linked_user_id) values(v_user,v_split,left(coalesce(nullif(trim(v_row->>'name'),''),'SpendWise friend'),100),(v_row->>'amount')::numeric,'owed_to_me',v_friend) returning id into v_participant;
+    insert into public.split_participants(user_id,split_expense_id,participant_name,amount_owed,direction,linked_user_id) values(v_user,v_split,left(coalesce(nullif(trim(v_row->>'name'),''),'SpenWyse friend'),100),(v_row->>'amount')::numeric,'owed_to_me',v_friend) returning id into v_participant;
     insert into public.shared_expense_invites(split_participant_id,payer_user_id,invited_user_id,payer_name,expense_title,category,total_amount,share_amount,occurred_on) values(v_participant,v_user,v_friend,v_payer_name,coalesce(nullif(trim(p_title),''),'Shared expense'),coalesce(nullif(trim(p_category),''),'Others'),p_total,(v_row->>'amount')::numeric,coalesce(p_occurred_on,current_date));v_invites:=v_invites+1;
   end loop;
   if abs(v_sum+p_owner_share-p_total)>0.02 then raise exception 'Your share and your friends’ shares must add up to the bill total';end if;

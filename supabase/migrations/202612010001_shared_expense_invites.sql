@@ -39,20 +39,20 @@ begin
   if v_user is null then raise exception 'Authentication required';end if;
   if coalesce(p_paid_by,'Me')<>'Me' then raise exception 'For account-linked splits, the current user must have paid the bill';end if;
   if p_total is null or p_total<=0 or p_owner_share is null or p_owner_share<0 or p_owner_share>p_total then raise exception 'Invalid split amounts';end if;
-  if coalesce(jsonb_typeof(p_participants),'')<>'array' then raise exception 'Choose at least one registered SpendWise member';end if;
-  if jsonb_array_length(p_participants)<1 or jsonb_array_length(p_participants)>50 then raise exception 'Choose at least one registered SpendWise member';end if;
+  if coalesce(jsonb_typeof(p_participants),'')<>'array' then raise exception 'Choose at least one registered SpenWyse member';end if;
+  if jsonb_array_length(p_participants)<1 or jsonb_array_length(p_participants)>50 then raise exception 'Choose at least one registered SpenWyse member';end if;
   if exists(select 1 from jsonb_array_elements(p_participants) x where coalesce(x->>'direction','owed_to_me')<>'owed_to_me' or coalesce((x->>'amount')::numeric,0)<=0 or nullif(x->>'user_id','') is null) then raise exception 'Every shared-expense participant must be a registered member with a positive share';end if;
   if (select count(distinct (x->>'user_id')::uuid) from jsonb_array_elements(p_participants) x)<>jsonb_array_length(p_participants) then raise exception 'A member can only be added once';end if;
   if exists(select 1 from jsonb_array_elements(p_participants) x where (x->>'user_id')::uuid=v_user or not exists(select 1 from public.profiles p where p.id=(x->>'user_id')::uuid)) then raise exception 'One of the selected members is unavailable';end if;
   if nullif(trim(p_group_name),'') is not null then insert into public.expense_groups(user_id,name) values(v_user,trim(p_group_name)) returning id into v_group;end if;
-  select coalesce(nullif(trim(full_name),''),'A SpendWise user') into v_payer_name from public.profiles where id=v_user;
+  select coalesce(nullif(trim(full_name),''),'A SpenWyse user') into v_payer_name from public.profiles where id=v_user;
   insert into public.split_expenses(user_id,group_id,title,total_amount,paid_by,category,occurred_on)
   values(v_user,v_group,coalesce(nullif(trim(p_title),''),'Shared expense'),p_total,v_payer_name,coalesce(nullif(trim(p_category),''),'Others'),coalesce(p_occurred_on,current_date)) returning id into v_split;
   for v_row in select * from jsonb_array_elements(p_participants) loop
     v_linked_user:=(v_row->>'user_id')::uuid;
     v_sum:=v_sum+(v_row->>'amount')::numeric;
     insert into public.split_participants(user_id,split_expense_id,participant_name,amount_owed,direction,linked_user_id)
-    values(v_user,v_split,left(coalesce(nullif(trim(v_row->>'name'),''),'SpendWise member'),100),(v_row->>'amount')::numeric,'owed_to_me',v_linked_user)
+    values(v_user,v_split,left(coalesce(nullif(trim(v_row->>'name'),''),'SpenWyse member'),100),(v_row->>'amount')::numeric,'owed_to_me',v_linked_user)
     returning id into v_participant;
     insert into public.shared_expense_invites(split_participant_id,payer_user_id,invited_user_id,payer_name,expense_title,category,total_amount,share_amount,occurred_on)
     values(v_participant,v_user,v_linked_user,v_payer_name,coalesce(nullif(trim(p_title),''),'Shared expense'),coalesce(nullif(trim(p_category),''),'Others'),p_total,(v_row->>'amount')::numeric,coalesce(p_occurred_on,current_date));

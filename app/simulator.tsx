@@ -55,7 +55,7 @@ function makeReply(parsed: Interpretation, overview: any, daysLeft: number, cate
   if (parsed.intent === 'clarify') {
     answer = parsed.clarification || 'Could you add the amount or clarify which balance you mean?';
   } else if (parsed.intent === 'unsupported') {
-    answer = 'I can help with your SpendWise budget, spending, savings goals, and purchase scenarios. What would you like to check?';
+    answer = 'I can help with your SpenWyse budget, spending, savings goals, and purchase scenarios. What would you like to check?';
   } else if (parsed.intent === 'help') {
     answer = parsed.helpText || 'I can explain your daily limit, monthly pool, savings goals, and check-ins. Which one do you want to know about?';
   } else if (parsed.intent === 'saving_timeline') {

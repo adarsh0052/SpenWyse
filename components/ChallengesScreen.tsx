@@ -49,7 +49,7 @@ export default function ChallengesScreen() {
     try {
       const starts = new Date(); const end = new Date(starts); end.setDate(end.getDate() + period - 1);
       const { error: issue } = await supabase.rpc('create_collaborative_challenge', {
-        p_title: title.trim() || `SpendWise ${type.replace('_', ' ')} challenge`, p_type: type, p_category: type === 'category_cap' ? category : null,
+        p_title: title.trim() || `SpenWyse ${type.replace('_', ' ')} challenge`, p_type: type, p_category: type === 'category_cap' ? category : null,
         p_target: type === 'under_budget' ? 0 : goal, p_starts: starts.toISOString().slice(0, 10), p_ends: end.toISOString().slice(0, 10), p_friend_ids: selected,
       });
       if (issue) throw issue; setSelected([]); await load();
@@ -64,7 +64,7 @@ export default function ChallengesScreen() {
     const good = days.filter((d) => d.day_date >= start && d.day_date <= end && d.status === 'on_track').length; const totalDays = Math.max(1, Math.ceil((new Date(end).getTime() - new Date(start).getTime()) / 86400000) + 1);
     return { ratio: Math.min(1, good / totalDays), label: `${good} of ${totalDays} days on plan` };
   };
-  return <FinancePage title="Challenges" subtitle="Set a goal and invite your SpendWise friends to work toward it together." onRefresh={load}>
+  return <FinancePage title="Challenges" subtitle="Set a goal and invite your SpenWyse friends to work toward it together." onRefresh={load}>
     <ErrorText>{error}</ErrorText>
     <Card><Text style={s.head}>Start a challenge</Text><View style={s.options}>{[['under_budget', 'Stay on plan'], ['category_cap', 'Category limit'], ['save_amount', 'Save a target']].map(([id, label]) => <Pressable key={id} onPress={() => { setType(id); setTitle(id === 'under_budget' ? '7 days on plan' : id === 'category_cap' ? 'Stay within my category limit' : 'Build my savings habit'); }}><Pill tone={type === id ? 'green' : 'gold'}>{label}</Pill></Pressable>)}</View>
       <Field label="Challenge name" value={title} onChangeText={setTitle} placeholder="Give your challenge a name" />{type === 'category_cap' ? <Field label="Category" value={category} onChangeText={setCategory} /> : null}{type !== 'under_budget' ? <Field label={type === 'save_amount' ? 'Savings target' : 'Spending cap'} value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder="₹ amount" /> : null}<Field label="Duration in days (1–90)" value={duration} onChangeText={setDuration} keyboardType="number-pad" />

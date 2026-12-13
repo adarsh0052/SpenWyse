@@ -26,7 +26,7 @@ export default function WebLayout() {
     <View style={s.sidebar}>
       <Pressable style={s.brand} onPress={() => router.push('/web' as any)}>
         <View style={s.mark}><Ionicons name="leaf" size={20} color="white" /></View>
-        <View><Text style={s.brandName}>SpendWise</Text><Text style={s.brandSub}>MONEY WORKSPACE</Text></View>
+        <View><Text style={s.brandName}>SpenWyse</Text><Text style={s.brandSub}>MONEY WORKSPACE</Text></View>
       </Pressable>
       <ScrollView contentContainerStyle={s.nav}>
         {nav.map(([path, icon, label]) => {

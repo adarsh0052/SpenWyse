@@ -118,7 +118,7 @@ export default function SplitExpensesScreen() {
   const payable = rows.filter((row) => row.direction === 'i_owe').reduce((sum, row) => sum + Math.max(0, normalizeMoney(row.amount_owed) - normalizeMoney(row.amount_paid)), 0);
   const outgoingByParticipant = new Map(outgoing.map((invite) => [invite.split_participant_id, invite]));
 
-  return <FinancePage title="Split expenses" subtitle="Share a bill with people who have a SpendWise account." onRefresh={load}>
+  return <FinancePage title="Split expenses" subtitle="Share a bill with people who have a SpenWyse account." onRefresh={load}>
     <ErrorText>{error}</ErrorText>
     <View style={styles.summary}>
       <Card style={styles.summaryCard}><Text style={styles.over}>OWED TO YOU</Text><Text style={styles.total}>{fmtMoney(receivable)}</Text></Card>
@@ -128,14 +128,14 @@ export default function SplitExpensesScreen() {
     <View style={styles.columns}>
       <Card style={styles.form}>
         <Text style={styles.head}>Create a shared bill</Text>
-        <Copy>You can split only with people who have accepted your SpendWise friend request.</Copy>
+        <Copy>You can split only with people who have accepted your SpenWyse friend request.</Copy>
         <Text style={styles.label}>Choose friends</Text>
         {friends.length === 0 ? <Copy>Add and accept friends on the Friends page before creating a shared bill.</Copy> : <View style={styles.friendList}>{friends.map((friend) => {
           const chosen = members.some((item) => item.user_id === friend.user_id);
           return <Pressable key={friend.user_id} onPress={() => toggleFriend(friend)} style={[styles.friendOption, chosen && styles.friendChosen]}><View style={{ flex: 1 }}><Text style={styles.memberName}>{friend.display_name}</Text><Copy>{friend.email}</Copy></View><Text style={styles.findText}>{chosen ? 'Added' : 'Add'}</Text></Pressable>;
         })}</View>}
         {members.length > 0 && <View style={styles.members}>{members.map((member) => <View key={member.user_id} style={styles.member}>
-          <View style={{ flex: 1 }}><Text style={styles.memberName}>{member.display_name}</Text><Copy>SpendWise friend</Copy></View>
+          <View style={{ flex: 1 }}><Text style={styles.memberName}>{member.display_name}</Text><Copy>SpenWyse friend</Copy></View>
           {mode === 'custom' && <TextInput value={member.share} onChangeText={(share) => setMembers((current) => current.map((item) => item.user_id === member.user_id ? { ...item, share } : item))} keyboardType="decimal-pad" placeholder="Share ₹" style={styles.shareInput}/>}
           <Pressable accessibilityLabel={`Remove ${member.display_name}`} onPress={() => setMembers((current) => current.filter((item) => item.user_id !== member.user_id))}><Text style={styles.remove}>Remove</Text></Pressable>
         </View>)}</View>}

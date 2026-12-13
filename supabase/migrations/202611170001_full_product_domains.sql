@@ -1,4 +1,4 @@
--- Full SpendWise release domains. Financial amounts use NUMERIC, never floats.
+-- Full SpenWyse release domains. Financial amounts use NUMERIC, never floats.
 
 create table if not exists public.transaction_import_batches (
   id uuid primary key default gen_random_uuid(),
@@ -691,7 +691,7 @@ grant execute on function public.create_split_expense(text,numeric,text,text,dat
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('spendwise-documents','spendwise-documents',false,10485760,array['image/jpeg','image/png','application/pdf','text/csv'])
 on conflict(id) do nothing;
-drop policy if exists "SpendWise owner documents" on storage.objects;
-create policy "SpendWise owner documents" on storage.objects for all to authenticated
+drop policy if exists "SpenWyse owner documents" on storage.objects;
+create policy "SpenWyse owner documents" on storage.objects for all to authenticated
   using (bucket_id='spendwise-documents' and (storage.foldername(name))[1]=auth.uid()::text)
   with check (bucket_id='spendwise-documents' and (storage.foldername(name))[1]=auth.uid()::text);

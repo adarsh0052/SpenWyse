@@ -12,7 +12,7 @@ export default function WebProfile(){
  const load=useCallback(async()=>{setLoading(true);setError('');try{const overview=await refreshBudgetOverview();const {data:{user:authUser},error:authError}=await supabase.auth.getUser();if(authError)throw authError;setUser(authUser);setProfile(overview.profile)}catch(e:any){setError(e?.message||'Could not load account details')}finally{setLoading(false)}},[]);
  useFocusEffect(useCallback(()=>{void load()},[load]));
  const signOut=async()=>{setSigningOut(true);const {error:e}=await supabase.auth.signOut();if(e){setError(e.message);setSigningOut(false);return}router.replace('/login' as any)};
- const name=profile?.full_name||user?.user_metadata?.full_name||'SpendWise user';const initials=name.split(/\s+/).map((part:string)=>part[0]).join('').slice(0,2).toUpperCase();
+ const name=profile?.full_name||user?.user_metadata?.full_name||'SpenWyse user';const initials=name.split(/\s+/).map((part:string)=>part[0]).join('').slice(0,2).toUpperCase();
  return <ScrollView style={s.scroll} contentContainerStyle={s.content}>
    <Text style={s.title}>Account</Text>
    {error?<Pressable onPress={()=>void load()} style={s.error}><Text style={s.errorText}>{error} · Retry</Text></Pressable>:null}
@@ -21,7 +21,7 @@ export default function WebProfile(){
     <Text style={s.section}>Financial overview</Text>
     <View style={s.stats}><View style={s.stat}><Text style={s.label}>MONTHLY INCOME</Text><Text style={s.value}>{money(normalizeMoney(profile?.monthly_income))}</Text></View><View style={s.stat}><Text style={s.label}>SPENT THIS MONTH</Text><Text style={s.value}>{money(normalizeMoney(profile?.current_month_spent))}</Text></View></View>
     <Text style={s.section}>Account & privacy</Text>
-    <View style={s.panel}><View style={s.row}><View style={s.icon}><Ionicons name="mail-outline" size={18} color="#176B58"/></View><View style={{flex:1}}><Text style={s.rowTitle}>Email address</Text><Text style={s.rowNote}>Used to sign in to your account</Text></View><Text style={s.rowValue}>{profile?.email||user?.email||'—'}</Text></View><View style={s.row}><View style={s.icon}><Ionicons name="lock-closed-outline" size={18} color="#176B58"/></View><View style={{flex:1}}><Text style={s.rowTitle}>Financial data</Text><Text style={s.rowNote}>Stored in your private SpendWise account</Text></View><Ionicons name="shield-checkmark-outline" size={18} color="#176B58"/></View></View>
+    <View style={s.panel}><View style={s.row}><View style={s.icon}><Ionicons name="mail-outline" size={18} color="#176B58"/></View><View style={{flex:1}}><Text style={s.rowTitle}>Email address</Text><Text style={s.rowNote}>Used to sign in to your account</Text></View><Text style={s.rowValue}>{profile?.email||user?.email||'—'}</Text></View><View style={s.row}><View style={s.icon}><Ionicons name="lock-closed-outline" size={18} color="#176B58"/></View><View style={{flex:1}}><Text style={s.rowTitle}>Financial data</Text><Text style={s.rowNote}>Stored in your private SpenWyse account</Text></View><Ionicons name="shield-checkmark-outline" size={18} color="#176B58"/></View></View>
     <Pressable disabled={signingOut} onPress={()=>void signOut()} style={s.signOut}><Ionicons name="log-out-outline" size={18} color="#A5453D"/><Text style={s.signOutText}>{signingOut?'Signing out…':'Sign out'}</Text></Pressable>
    </>}
  </ScrollView>

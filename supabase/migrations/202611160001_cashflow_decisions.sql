@@ -1,4 +1,4 @@
--- SpendWise cash-flow foundations: confirmed commitments and isolated scenarios.
+-- SpenWyse cash-flow foundations: confirmed commitments and isolated scenarios.
 -- Existing expenses and monthly budget tables remain the financial source of truth.
 
 alter table public.expenses

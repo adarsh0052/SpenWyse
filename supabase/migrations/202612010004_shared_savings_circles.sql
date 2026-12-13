@@ -1,4 +1,4 @@
--- Shared savings circles keep each member's money in their own SpendWise budget.
+-- Shared savings circles keep each member's money in their own SpenWyse budget.
 create table if not exists public.shared_savings_goals (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null references auth.users(id) on delete cascade,
@@ -120,20 +120,20 @@ begin
   select count(distinct friend_id) into v_count from unnest(coalesce(p_friend_ids,'{}'::uuid[])) as invited(friend_id);
   if v_count<>coalesce(cardinality(p_friend_ids),0) then raise exception 'Choose each friend only once';end if;
   if exists(select 1 from unnest(coalesce(p_friend_ids,'{}'::uuid[])) as invited(friend_id) where friend_id=v_user or not exists(
-    select 1 from public.friend_requests f where f.status='accepted' and least(f.requester_id,f.recipient_id)=least(v_user,invited.friend_id) and greatest(f.requester_id,f.recipient_id)=greatest(v_user,invited.friend_id))) then raise exception 'Shared goals can only include accepted SpendWise friends';end if;
+    select 1 from public.friend_requests f where f.status='accepted' and least(f.requester_id,f.recipient_id)=least(v_user,invited.friend_id) and greatest(f.requester_id,f.recipient_id)=greatest(v_user,invited.friend_id))) then raise exception 'Shared goals can only include accepted SpenWyse friends';end if;
   insert into public.shared_savings_goals(owner_id,title,description,target_amount,target_date)
   values(v_user,trim(p_title),coalesce(trim(p_description),''),p_target_amount,p_target_date) returning id into v_goal;
-  select coalesce(nullif(trim(full_name),''),split_part(email,'@',1),'SpendWise member') into v_name from public.profiles where id=v_user;
+  select coalesce(nullif(trim(full_name),''),split_part(email,'@',1),'SpenWyse member') into v_name from public.profiles where id=v_user;
   insert into public.shared_savings_members(goal_id,user_id,invited_by,display_name,role,status,joined_at)
-  values(v_goal,v_user,v_user,coalesce(v_name,'SpendWise member'),'owner','accepted',now());
+  values(v_goal,v_user,v_user,coalesce(v_name,'SpenWyse member'),'owner','accepted',now());
   insert into public.shared_savings_events(goal_id,user_id,actor_id,event_type,details)
   values(v_goal,v_user,v_user,'goal_created',jsonb_build_object('title',trim(p_title),'target_amount',p_target_amount));
   foreach v_friend in array coalesce(p_friend_ids,'{}'::uuid[]) loop
-    select coalesce(nullif(trim(full_name),''),split_part(email,'@',1),'SpendWise friend') into v_name from public.profiles where id=v_friend;
+    select coalesce(nullif(trim(full_name),''),split_part(email,'@',1),'SpenWyse friend') into v_name from public.profiles where id=v_friend;
     insert into public.shared_savings_members(goal_id,user_id,invited_by,display_name,role,status)
-    values(v_goal,v_friend,v_user,coalesce(v_name,'SpendWise friend'),'member','pending');
+    values(v_goal,v_friend,v_user,coalesce(v_name,'SpenWyse friend'),'member','pending');
     insert into public.shared_savings_events(goal_id,user_id,actor_id,event_type,details)
-    values(v_goal,v_user,v_user,'invite_sent',jsonb_build_object('friend_name',coalesce(v_name,'SpendWise friend')));
+    values(v_goal,v_user,v_user,'invite_sent',jsonb_build_object('friend_name',coalesce(v_name,'SpenWyse friend')));
   end loop;
   return v_goal;
 end $$;
