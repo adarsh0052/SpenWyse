@@ -65,6 +65,52 @@ class SpenWyseNativeModule(private val context: ReactApplicationContext) : React
   }
 
   @ReactMethod
+  fun getPaymentCaptureDiagnostics(promise: Promise) {
+    try {
+      val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      val enabled = Settings.Secure.getString(context.contentResolver, "enabled_notification_listeners").orEmpty()
+      val listener = ComponentName(context, SpenWyseNotificationListener::class.java).flattenToString()
+      val accessEnabled = enabled.split(':').any { it.equals(listener, ignoreCase = true) }
+      val result = Arguments.createMap()
+      result.putBoolean("notificationAccessEnabled", accessEnabled)
+      result.putBoolean("listenerConnected", accessEnabled && prefs.getBoolean(KEY_LISTENER_CONNECTED, false))
+      result.putString("lastReceivedPackage", prefs.getString(KEY_LAST_RECEIVED_PACKAGE, ""))
+      result.putDouble("lastReceivedAt", prefs.getLong(KEY_LAST_RECEIVED_AT, 0L).toDouble())
+      result.putBoolean("lastPackageAllowed", prefs.getBoolean(KEY_LAST_PACKAGE_ALLOWED, false))
+      result.putString("lastParseResult", prefs.getString(KEY_LAST_PARSE_RESULT, "No notification received"))
+      result.putString("lastCapturedText", prefs.getString(KEY_LAST_CAPTURED_TEXT, ""))
+      result.putString("lastUploadStatus", prefs.getString(KEY_LAST_UPLOAD_STATUS, "No upload attempted"))
+      result.putString("lastUploadError", prefs.getString(KEY_LAST_UPLOAD_ERROR, ""))
+      result.putString("lastUploadPackage", prefs.getString(KEY_LAST_UPLOAD_PACKAGE, ""))
+      result.putDouble("lastUploadAt", prefs.getLong(KEY_LAST_UPLOAD_AT, 0L).toDouble())
+      promise.resolve(result)
+    } catch (error: Exception) {
+      promise.reject("PAYMENT_CAPTURE_DIAGNOSTICS_FAILED", error.message, error)
+    }
+  }
+
+  @ReactMethod
+  fun clearPaymentCaptureDebugText() {
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+      .remove(KEY_LAST_CAPTURED_TEXT)
+      .apply()
+  }
+
+  @ReactMethod
+  fun reportPaymentNotificationUpload(key: String, packageName: String, status: String, errorText: String?) {
+    try {
+      val safeError = errorText.orEmpty().replace(Regex("[\\r\\n\\t]+"), " ").take(300)
+      context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        .putString(KEY_LAST_UPLOAD_KEY, key.take(180))
+        .putString(KEY_LAST_UPLOAD_PACKAGE, packageName.take(180))
+        .putString(KEY_LAST_UPLOAD_STATUS, status.take(80))
+        .putString(KEY_LAST_UPLOAD_ERROR, safeError)
+        .putLong(KEY_LAST_UPLOAD_AT, System.currentTimeMillis())
+        .apply()
+    } catch (_: Exception) { }
+  }
+
+  @ReactMethod
   fun getPaymentNotifications(promise: Promise) {
     try {
       val raw=context.getSharedPreferences(PREFS,Context.MODE_PRIVATE).getString(KEY_PAYMENT_NOTIFICATIONS,"[]")?:"[]"
@@ -98,6 +144,18 @@ class SpenWyseNativeModule(private val context: ReactApplicationContext) : React
     const val KEY_LIMIT = "widget_today_limit"
     const val KEY_SPENT = "widget_today_spent"
     const val KEY_PAYMENT_NOTIFICATIONS = "upi_payment_notifications"
+    const val KEY_LISTENER_CONNECTED = "payment_listener_connected"
+    const val KEY_LAST_RECEIVED_PACKAGE = "payment_debug_last_package"
+    const val KEY_LAST_RECEIVED_AT = "payment_debug_last_received_at"
+    const val KEY_LAST_PACKAGE_ALLOWED = "payment_debug_last_package_allowed"
+    const val KEY_LAST_PARSE_RESULT = "payment_debug_last_parse_result"
+    const val KEY_LAST_CAPTURED_TEXT = "payment_debug_last_captured_text"
+    const val KEY_LAST_NOTIFICATION_KEY = "payment_debug_last_notification_key"
+    const val KEY_LAST_UPLOAD_KEY = "payment_debug_last_upload_key"
+    const val KEY_LAST_UPLOAD_PACKAGE = "payment_debug_last_upload_package"
+    const val KEY_LAST_UPLOAD_STATUS = "payment_debug_last_upload_status"
+    const val KEY_LAST_UPLOAD_ERROR = "payment_debug_last_upload_error"
+    const val KEY_LAST_UPLOAD_AT = "payment_debug_last_upload_at"
   }
 }
 

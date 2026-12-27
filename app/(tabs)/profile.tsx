@@ -22,6 +22,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { supabase } from '../../services/supabase';
 import { cancelDailyReminder, scheduleDailyReminder } from '../../services/notifications';
 import { normalizeMoney, sumMoney } from '../../services/finance';
+import { paymentCaptureDebugEnabled } from '../../services/buildFeatures';
 
 interface MenuItemProps {
   icon: keyof typeof Ionicons.glyphMap;
@@ -413,7 +414,15 @@ export default function Profile() {
             { text: 'Cancel', style: 'cancel' },
             { text: 'Send reset link', onPress: () => { void recoverPassword(); } },
           ])} />
-          <MenuRow icon="help-circle-outline" label="Help & Support" isLast onPress={showHelp} />
+          <MenuRow icon="help-circle-outline" label="Help & Support" isLast={!paymentCaptureDebugEnabled} onPress={showHelp} />
+          {paymentCaptureDebugEnabled ? (
+            <MenuRow
+              icon="bug-outline"
+              label="Payment capture debug"
+              isLast
+              onPress={() => router.push('/payment-capture-debug' as any)}
+            />
+          ) : null}
         </View>
 
         <View style={[styles.menuCard, { marginTop: 12 }]}>

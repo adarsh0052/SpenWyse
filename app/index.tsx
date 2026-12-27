@@ -5,7 +5,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../services/supabase';
 import { ensureProfileExists } from '../services/auth';
-import { hasPaymentNotificationAccess } from '../services/nativeFeatures';
+import { hasPaymentNotificationAccess, hasSmsCapturePermission } from '../services/nativeFeatures';
 import { hasPendingPaymentReviews, PAYMENT_SETUP_SKIPPED_KEY, stageCapturedPaymentNotifications } from '../services/paymentCapture';
 import { requestNotificationPermissions } from '../services/notifications';
 
@@ -48,8 +48,9 @@ export default function Index() {
         }
 
         const hasAccess = await hasPaymentNotificationAccess().catch(() => false);
+        const hasSmsPermission = await hasSmsCapturePermission().catch(() => false);
         const skippedSetup = await AsyncStorage.getItem(PAYMENT_SETUP_SKIPPED_KEY);
-        if (!hasAccess && skippedSetup !== 'true') {
+        if ((!hasAccess || !hasSmsPermission) && skippedSetup !== 'true') {
           router.replace('/payment-setup' as any);
           return;
         }

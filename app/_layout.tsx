@@ -52,6 +52,7 @@ export default function RootLayout() {
             <Stack.Screen name="transition" />
             <Stack.Screen name="reward" />
             <Stack.Screen name="payment-setup" />
+            <Stack.Screen name="payment-capture-debug" />
             <Stack.Screen name="payment-review" options={{ animation: 'slide_from_bottom' }} />
             <Stack.Screen
               name="checkin"

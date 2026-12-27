@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, PermissionsAndroid, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Ionicons } from '@expo/vector-icons';
@@ -7,6 +7,7 @@ import { router } from 'expo-router';
 import { COLORS } from '../constants/colors';
 import {
   hasPaymentNotificationAccess,
+  hasSmsCapturePermission,
   openNotificationAccessSettings,
 } from '../services/nativeFeatures';
 import { PAYMENT_SETUP_SKIPPED_KEY } from '../services/paymentCapture';
@@ -14,11 +15,14 @@ import { PAYMENT_SETUP_SKIPPED_KEY } from '../services/paymentCapture';
 export default function PaymentSetupScreen() {
   const [checking, setChecking] = useState(false);
   const [notificationEnabled, setNotificationEnabled] = useState(false);
+  const [smsEnabled, setSmsEnabled] = useState(false);
 
   const refreshPermissions = useCallback(async () => {
     const hasNotifications = await hasPaymentNotificationAccess().catch(() => false);
+    const hasSms = await hasSmsCapturePermission().catch(() => false);
     setNotificationEnabled(hasNotifications);
-    if (hasNotifications) {
+    setSmsEnabled(hasSms);
+    if (hasNotifications && hasSms) {
       setChecking(true);
       await AsyncStorage.removeItem(PAYMENT_SETUP_SKIPPED_KEY);
       router.replace('/');
@@ -39,6 +43,28 @@ export default function PaymentSetupScreen() {
     router.replace('/');
   };
 
+  const requestSmsPermission = async () => {
+    if (Platform.OS !== 'android') return;
+    try {
+      const result = await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.RECEIVE_SMS, {
+        title: 'Allow bank SMS capture',
+        message: 'SpenWyse reads new incoming SMS on this device to detect bank transactions. It parses messages on-device and sends only parsed transaction details for your review.',
+        buttonPositive: 'Allow',
+        buttonNegative: 'Not now',
+      });
+      const granted = result === PermissionsAndroid.RESULTS.GRANTED;
+      setSmsEnabled(granted);
+      if (granted && notificationEnabled) {
+        await AsyncStorage.removeItem(PAYMENT_SETUP_SKIPPED_KEY);
+        router.replace('/');
+      } else if (result === PermissionsAndroid.RESULTS.NEVER_ASK_AGAIN) {
+        Alert.alert('SMS permission is off', 'Enable SMS permission for SpenWyse in Android app settings to capture incoming bank messages.');
+      }
+    } catch {
+      Alert.alert('Permission unavailable', 'Android could not grant SMS capture permission. Check SpenWyse app permissions in Settings.');
+    }
+  };
+
   return (
     <SafeAreaView style={styles.screen}>
       <View style={styles.content}>
@@ -47,7 +73,7 @@ export default function PaymentSetupScreen() {
         </View>
         <Text style={styles.title}>Bring payment alerts into SpenWyse</Text>
         <Text style={styles.copy}>
-          Connect notification access so SpenWyse can prepare supported payment alerts and bank SMS notifications for review. They appear before Home when you reopen the app, and are added to your budget only after you confirm them.
+          Connect payment notifications and allow incoming SMS capture. SpenWyse parses alerts on this phone and adds detected transactions to review; nothing affects your budget until you confirm it.
         </Text>
         <View style={styles.permissionCard}>
           <View style={styles.permissionRow}>
@@ -64,21 +90,21 @@ export default function PaymentSetupScreen() {
           <View style={styles.permissionDivider} />
           <View style={styles.permissionRow}>
             <View style={styles.permissionCopy}>
-              <Text style={styles.permissionTitle}>Bank transaction SMS</Text>
-              <Text style={styles.permissionHint}>{notificationEnabled ? 'Bank SMS alerts detected through notification access' : 'Uses notification access to detect new bank-message alerts'}</Text>
+              <Text style={styles.permissionTitle}>Original bank SMS</Text>
+              <Text style={styles.permissionHint}>{smsEnabled ? 'New SMS messages can be parsed on this device' : 'Needed when a messaging app hides the SMS body in its notification'}</Text>
             </View>
-            {notificationEnabled ? <Ionicons name="checkmark-circle" size={22} color={COLORS.positive} /> : (
-              <Pressable accessibilityRole="button" onPress={openNotificationAccessSettings} style={styles.permissionButton}>
-                <Text style={styles.permissionButtonText}>Connect</Text>
+            {smsEnabled ? <Ionicons name="checkmark-circle" size={22} color={COLORS.positive} /> : (
+              <Pressable accessibilityRole="button" onPress={() => void requestSmsPermission()} style={styles.permissionButton}>
+                <Text style={styles.permissionButtonText}>Allow</Text>
               </Pressable>
             )}
           </View>
         </View>
         <View style={styles.privacyNote}>
           <Ionicons name="shield-checkmark-outline" size={19} color={COLORS.primary} />
-          <Text style={styles.privacyText}>Only supported payment and SMS apps are checked. Bank-message notifications are parsed on this phone; the inbox is not scanned and the full message is not uploaded.</Text>
+          <Text style={styles.privacyText}>Only new incoming SMS messages are checked. SpenWyse parses them on this phone; it does not scan your SMS history or upload the full message.</Text>
         </View>
-        {notificationEnabled ? null : <Text style={styles.gpayNote}>Keep payment alerts enabled in Google Pay and bank-message notifications enabled in your SMS app. SpenWyse can only detect alerts those apps post.</Text>}
+        {notificationEnabled && smsEnabled ? null : <Text style={styles.gpayNote}>You can continue without either permission, but automatic capture will be limited to the sources you enable.</Text>}
         <Pressable accessibilityRole="button" style={styles.secondaryButton} onPress={() => void continueWithout()}>
           <Text style={styles.secondaryText}>Continue with current settings</Text>
         </Pressable>

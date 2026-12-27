@@ -6,7 +6,10 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal"
+      "distribution": "internal",
+      "env": {
+        "EXPO_PUBLIC_PAYMENT_CAPTURE_DEBUG": "true"
+      }
     },
     "preview": {
       "distribution": "internal",
@@ -17,7 +20,8 @@
         "EXPO_PUBLIC_SUPABASE_URL": "https://kkxpsurztvlwbmokbfzs.supabase.co",
         "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtreHBzdXJ6dHZsd2Jtb2tiZnpzIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4ODU5NDcsImV4cCI6MjA5NTQ2MTk0N30.DYMVNSDs0w_boXFSdvBZEROlOHct_XyKZMvuAoi_w9M",
         "EXPO_PUBLIC_OLLAMA_MODEL": "qwen3:1.7b",
-        "EXPO_PUBLIC_OLLAMA_URL": "http://172.18.2.187:11434"
+        "EXPO_PUBLIC_OLLAMA_URL": "http://172.18.2.187:11434",
+        "EXPO_PUBLIC_PAYMENT_CAPTURE_DEBUG": "true"
       }
     },
     "production": {
